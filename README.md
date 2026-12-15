@@ -182,10 +182,6 @@ The screenshots below were rendered with the test fixtures (mocked API responses
 | --- | --- |
 | ![Home](docs/screenshots/home.jpg) | ![Coin](docs/screenshots/coin.jpg) |
 
-## Demo video
-
-Outline: [`docs/demo-video.md`](docs/demo-video.md).
-
 ## Attribution
 
 - **Data provided by [CoinGecko](https://www.coingecko.com/en/api)** (on-chain/GeckoTerminal, coins and RWA endpoints).

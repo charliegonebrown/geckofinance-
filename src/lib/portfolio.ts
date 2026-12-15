@@ -47,7 +47,7 @@ export async function gradeRow(base: Omit<Row, "score" | "color" | "gradeLabel" 
         valueUsd: base.valueUsd ?? (g.token.priceUsd != null ? g.token.priceUsd * base.amount : null),
         score: g.score,
         color: g.color,
-        gradeLabel: g.rules.length ? `Quality ${g.qualityPassed}/6` : "Quality n/a",
+        gradeLabel: g.rules.length ? `Quality ${g.qualityPassed}/6` : g.qualityStatus === "no10k" ? "No 10-K yet" : "Quality n/a",
         flags: g.flags.slice(0, 3),
         history: null,
       };

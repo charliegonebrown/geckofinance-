@@ -14,6 +14,8 @@ export type StockGrade = {
   rwa: RwaToken;
   company: { name: string | null; cik: number | null; secUrl: string | null };
   rules: Rule[];
+  /** ok = rules scored; no10k = SEC-registered but no full-year 10-K yet (e.g. recent IPO); ifrs = files 20-F/IFRS; noCik = not in SEC list */
+  qualityStatus: "ok" | "no10k" | "ifrs" | "noCik";
   qualityPassed: number;
   qualityAvailable: number;
   score: number | null; // passed/6 scaled to 0-100, for portfolio summaries
@@ -35,11 +37,13 @@ export type StockGrade = {
   fetchedAt: string;
 };
 
-async function financialsForCik(cik: number): Promise<StockFinancials | null> {
+type FinResult = { fin: StockFinancials | null; ifrs: boolean };
+
+async function financialsForCik(cik: number): Promise<FinResult> {
   return cached(`fin:${cik}`, 24 * 3600_000, async () => {
     const cf = await companyFacts(cik);
-    if (!cf) return null;
-    return extractFinancials(cf);
+    if (!cf) return { fin: null, ifrs: false };
+    return { fin: extractFinancials(cf), ifrs: !!cf?.facts?.["ifrs-full"] };
   });
 }
 
@@ -63,10 +67,21 @@ export async function gradeStockToken(mint: string, rwaHint?: RwaToken): Promise
   const m = markets.get(mint) ?? { priceUsd: null, liquidityUsd: null, volume24hUsd: null, holders: null, priceSource: "" };
 
   let rules: Rule[] = [];
+  let qualityStatus: StockGrade["qualityStatus"] = "noCik";
   if (entry) {
-    const fin = await financialsForCik(entry.cik).catch(() => null);
-    if (fin && fin.netIncome.length) rules = evaluateRules(fin, toPriceLookup(prices));
-    else notes.push("SEC EDGAR has no US-GAAP 10-K financial data for this company (it may file 20-F/IFRS reports), so quality rules can't be scored.");
+    const r = await financialsForCik(entry.cik).catch(() => ({ fin: null, ifrs: false }) as FinResult);
+    if (r.fin && r.fin.netIncome.length) {
+      rules = evaluateRules(r.fin, toPriceLookup(prices));
+      qualityStatus = "ok";
+    } else if (r.ifrs) {
+      qualityStatus = "ifrs";
+      notes.push(`${entry.title} reports under IFRS (20-F), not US-GAAP 10-Ks, so the six quality rules can't be scored from SEC data.`);
+    } else {
+      qualityStatus = "no10k";
+      notes.push(
+        `${entry.title} is registered with the SEC but has not filed a full-year annual report (10-K) yet, which usually means a recent IPO. All six quality rules need 10-K data, so company quality will appear after its first 10-K. Token health below is still graded.`,
+      );
+    }
   } else {
     notes.push(`Ticker ${rwa.ticker} was not found in SEC's company_tickers.json (it may be an ETF, a foreign listing, or a non-US company), so quality rules can't be scored.`);
   }
@@ -101,6 +116,7 @@ export async function gradeStockToken(mint: string, rwaHint?: RwaToken): Promise
     rwa,
     company: { name: entry?.title ?? null, cik: entry?.cik ?? null, secUrl: entry ? `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${entry.cik}` : null },
     rules,
+    qualityStatus,
     qualityPassed,
     qualityAvailable,
     score: rules.length ? Math.round((qualityPassed / 6) * 100) : null,

@@ -21,7 +21,7 @@ export const colorRing: Record<GradeColor, string> = {
 };
 export const colorWord: Record<GradeColor, string> = { green: "Strong", amber: "Mixed", red: "Weak", gray: "Not graded" };
 
-export function GradeRing({ score, color, size = 132, label }: { score: number | null; color: GradeColor; size?: number; label?: string }) {
+export function GradeRing({ score, color, size = 132, label, sublabel }: { score: number | null; color: GradeColor; size?: number; label?: string; sublabel?: string }) {
   const r = size / 2 - 9;
   const c = 2 * Math.PI * r;
   const frac = score == null ? 0 : Math.max(0, Math.min(100, score)) / 100;
@@ -43,9 +43,9 @@ export function GradeRing({ score, color, size = 132, label }: { score: number |
           style={{ transition: "stroke-dashoffset 1s ease-out" }}
         />
       </svg>
-      <div className="absolute text-center">
+      <div className="absolute text-center px-2">
         <div className={`num text-3xl font-bold ${colorText[color]}`}>{label ?? (score == null ? "–" : score)}</div>
-        <div className="text-[11px] uppercase tracking-widest text-muted">{colorWord[color]}</div>
+        <div className="text-[11px] uppercase tracking-widest text-muted">{sublabel ?? colorWord[color]}</div>
       </div>
     </div>
   );

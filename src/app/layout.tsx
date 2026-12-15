@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${space.variable} ${mono.variable}`}>
-      <body className="antialiased">
+      <body className="antialiased overflow-x-hidden">
         <WalletProviders>
           <GeckoIntro />
           <Header />

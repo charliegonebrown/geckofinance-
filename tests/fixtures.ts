@@ -32,6 +32,7 @@ export function makeCompanyFacts({ strong }: { strong: boolean }) {
 
 export const MINT = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
 export const STOCK_MINT = "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp";
+export const NEW_IPO_MINT = "SPCXxcqXj6e5dJDVNovHN8744zkbTestFixtureMint";
 export const OWNER = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 
 export function tokenResponse(mint = MINT) {

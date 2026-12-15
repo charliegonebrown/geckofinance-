@@ -15,16 +15,16 @@ function short(a: string) {
 
 function TokenHeader({ image, name, symbol, mint, typeLabel }: { image: string | null; name: string; symbol: string; mint: string; typeLabel: string }) {
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex items-center gap-4 min-w-0">
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="" className="h-14 w-14 rounded-full border border-line bg-ink" />
+        <img src={image} alt="" className="h-14 w-14 shrink-0 rounded-full border border-line bg-ink" />
       ) : (
-        <div className="h-14 w-14 rounded-full border border-line bg-moss-800 grid place-items-center font-bold">{symbol.slice(0, 3)}</div>
+        <div className="h-14 w-14 shrink-0 rounded-full border border-line bg-moss-800 grid place-items-center font-bold">{symbol.slice(0, 3)}</div>
       )}
       <div className="min-w-0">
-        <div className="text-xs uppercase tracking-widest text-muted">{typeLabel}</div>
-        <h1 className="font-display text-3xl font-bold leading-tight truncate">
+        <div className="text-xs uppercase tracking-widest text-muted break-words">{typeLabel}</div>
+        <h1 className="font-display text-2xl md:text-3xl font-bold leading-tight break-words line-clamp-2">
           {name} <span className="text-muted text-xl">{symbol}</span>
         </h1>
         <button
@@ -66,8 +66,8 @@ export function HistoryCallout({ history, score }: { history: BucketStats | null
 export function CryptoReport({ g }: { g: CryptoPayload }) {
   return (
     <div className="space-y-6 fade-in">
-      <div className="card p-6 grid gap-6 md:grid-cols-[1fr_auto] items-center">
-        <div className="space-y-4">
+      <div className="card p-5 md:p-6 grid gap-6 md:grid-cols-[1fr_auto] items-center">
+        <div className="space-y-4 min-w-0">
           <TokenHeader image={g.image} name={g.name} symbol={g.symbol} mint={g.mint} typeLabel="Crypto token · Solana" />
           <div className="flex flex-wrap gap-2">
             {g.flags.length ? (
@@ -143,8 +143,8 @@ export function StockReport({ g }: { g: StockGrade }) {
   const qColor = g.color;
   return (
     <div className="space-y-6 fade-in">
-      <div className="card p-6 grid gap-6 md:grid-cols-[1fr_auto] items-center">
-        <div className="space-y-4">
+      <div className="card p-5 md:p-6 grid gap-6 md:grid-cols-[1fr_auto] items-center">
+        <div className="space-y-4 min-w-0">
           <TokenHeader
             image={g.rwa.rwaImage}
             name={g.rwa.tokenName || g.rwa.rwaName}
@@ -161,16 +161,31 @@ export function StockReport({ g }: { g: StockGrade }) {
           </div>
         </div>
         <div className="flex gap-6 items-center">
-          <GradeRing score={g.score} color={qColor} label={g.rules.length ? `${g.qualityPassed}/6` : "n/a"} />
+          {g.rules.length ? (
+            <GradeRing score={g.score} color={qColor} label={`${g.qualityPassed}/6`} sublabel="Company quality" />
+          ) : (
+            <GradeRing
+              score={{ good: 85, ok: 55, poor: 20, unknown: null }[g.exit.rating]}
+              color={ratingColor[g.exit.rating]}
+              label={ratingWord[g.exit.rating]}
+              sublabel="Token health"
+            />
+          )}
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <div className="card p-5">
           <div className="text-xs uppercase tracking-widest text-muted">Company quality</div>
-          <div className={`mt-1 font-display text-3xl font-bold ${colorText[qColor]}`}>{g.rules.length ? `${g.qualityPassed}/6` : "n/a"}</div>
+          <div className={`mt-1 font-display text-3xl font-bold ${colorText[qColor]}`}>
+            {g.rules.length ? `${g.qualityPassed}/6` : g.qualityStatus === "no10k" ? "No 10-K yet" : "n/a"}
+          </div>
           <div className="text-xs text-muted">
-            {g.qualityAvailable}/6 rules computable from SEC 10-K data
+            {g.rules.length
+              ? `${g.qualityAvailable}/6 rules computable from SEC 10-K data`
+              : g.qualityStatus === "no10k"
+                ? "Recent IPO: graded after its first annual report"
+                : "Not scorable from SEC 10-K data"}
           </div>
         </div>
         <div className="card p-5">

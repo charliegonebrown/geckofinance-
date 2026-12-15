@@ -5,7 +5,7 @@
  */
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { MINT, STOCK_MINT, OWNER } from "./fixtures";
+import { MINT, STOCK_MINT, OWNER, NEW_IPO_MINT } from "./fixtures";
 import { installMock, calls, state } from "./mockFetch";
 
 before(() => installMock("pro"));
@@ -74,4 +74,14 @@ test("wallet: reads SPL + Token-2022 + SOL, classifies, grades and summarises", 
   assert.ok(typeof w.summary.biggestRisk === "string" && w.summary.biggestRisk.length > 0);
   const sol = w.rows.find((r) => r.mint === "So11111111111111111111111111111111111111112")!;
   assert.equal(sol.amount, 2);
+});
+
+test("recent IPO with no 10-K: explained, token health still graded", async () => {
+  const { gradeStockToken } = await import("../src/lib/stockGrade");
+  const g = await gradeStockToken(NEW_IPO_MINT);
+  assert.equal(g.qualityStatus, "no10k");
+  assert.equal(g.rules.length, 0);
+  assert.match(g.notes[0], /not filed a full-year annual report/);
+  assert.notEqual(g.exit.rating, "unknown");
+  assert.ok(g.premiumPct != null);
 });

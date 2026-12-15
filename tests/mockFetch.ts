@@ -1,6 +1,6 @@
 /** Mocked fetch for CoinGecko, SEC, Yahoo and Solana RPC, shaped like the documented responses. */
 import assert from "node:assert/strict";
-import { MINT, STOCK_MINT, tokenResponse, infoResponse, poolsResponse, coinResponse, makeCompanyFacts } from "./fixtures";
+import { MINT, STOCK_MINT, NEW_IPO_MINT, tokenResponse, infoResponse, poolsResponse, coinResponse, makeCompanyFacts } from "./fixtures";
 
 export const calls: { url: string; headers: Record<string, string> }[] = [];
 export const state = { holdersAvailable: true };
@@ -48,7 +48,7 @@ export function installMock(plan: "pro" | "demo" = "pro") {
         assert.ok(addrs.length <= multiMax, `multi endpoint takes at most ${multiMax} addresses on ${plan}`);
         return respond({
           data: addrs
-            .filter((a) => a === MINT || a === STOCK_MINT || a === "So11111111111111111111111111111111111111112")
+            .filter((a) => a === MINT || a === STOCK_MINT || a === NEW_IPO_MINT || a === "So11111111111111111111111111111111111111112")
             .map((a) => ({
               attributes: {
                 address: a,
@@ -61,10 +61,17 @@ export function installMock(plan: "pro" | "demo" = "pro") {
             })),
         });
       }
+      if (p === `/onchain/networks/solana/tokens/${NEW_IPO_MINT}/info`) return respond({ data: { attributes: { holders: { count: 99 } } } });
       if (p === `/onchain/networks/solana/tokens/${STOCK_MINT}/info`) return respond({ data: { attributes: { holders: { count: 4321 } } } });
       if (p === "/rwas/markets") {
         assert.equal(u.searchParams.get("asset_type"), "stock");
-        return respond([{ id: "apple", symbol: "aapl", name: "Apple", asset_type: "stock", image: "https://x/apple.png", tokenized_market_data: {} }]);
+        return respond([
+          { id: "apple", symbol: "aapl", name: "Apple", asset_type: "stock", image: "https://x/apple.png", tokenized_market_data: {} },
+          { id: "spacex", symbol: "spcx", name: "SpaceX", asset_type: "stock", image: "https://x/spacex.png", tokenized_market_data: {} },
+        ]);
+      }
+      if (p === "/rwas/spacex") {
+        return respond({ id: "spacex", symbol: "spcx", name: "SpaceX", tokens: [{ id: "spacex-bp", symbol: "spcx", name: "SpaceX (Backpack)", platforms: { solana: NEW_IPO_MINT }, issuer_details: { id: "bp", name: "Backpack Securities" } }] });
       }
       if (p === "/rwas/apple") {
         assert.equal(u.searchParams.get("tokens"), "true");
@@ -85,7 +92,10 @@ export function installMock(plan: "pro" | "demo" = "pro") {
     }
     if (u.host === "www.sec.gov" && p === "/files/company_tickers.json") {
       assert.match(headers["User-Agent"], /^TokenGrade .+@/, "SEC requests need a descriptive User-Agent");
-      return respond({ "0": { cik_str: 320193, ticker: "AAPL", title: "Apple Inc." } });
+      return respond({ "0": { cik_str: 320193, ticker: "AAPL", title: "Apple Inc." }, "1": { cik_str: 1181412, ticker: "SPCX", title: "Space Exploration Technologies Corp" } });
+    }
+    if (u.host === "data.sec.gov" && p === "/api/xbrl/companyfacts/CIK0001181412.json") {
+      return respond({ cik: 1181412, entityName: "Space Exploration Technologies Corp", facts: { dei: { EntityCommonStockSharesOutstanding: { units: { shares: [] } } } } });
     }
     if (u.host === "data.sec.gov" && p === "/api/xbrl/companyfacts/CIK0000320193.json") {
       assert.match(headers["User-Agent"], /^TokenGrade/);

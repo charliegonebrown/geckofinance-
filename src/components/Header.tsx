@@ -15,7 +15,7 @@ export function Header() {
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
         <Link href="/" className="logo-gecko flex items-center gap-2 shrink-0">
           <GeckoSvg className="h-9 w-16 -ml-2" title="GeckoFinance logo" />
-          <span className="font-display text-xl font-bold tracking-tight">
+          <span className="font-display text-lg sm:text-xl font-bold tracking-tight">
             <span className="text-lime-300">Gecko</span>Finance
           </span>
         </Link>

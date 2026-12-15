@@ -112,10 +112,10 @@ export async function gradeStockToken(mint: string, rwaHint?: RwaToken): Promise
   const exit = exitChecks(m.liquidityUsd);
 
   const flags: string[] = [];
-  if (prem != null && Math.abs(prem) >= 2) flags.push(`Token trades at a ${prem > 0 ? "premium" : "discount"} of ${Math.abs(prem).toFixed(1)}% to the share`);
-  if (exit.rating === "poor") flags.push("Thin on-chain liquidity: a $10k sale moves the price a lot");
-  if (exit.rating === "unknown") flags.push("No on-chain liquidity data");
-  if (rules.length && qualityPassed <= 2) flags.push("Weak company fundamentals");
+  if (prem != null && Math.abs(prem) >= 2) flags.push(`Token costs ${Math.abs(prem).toFixed(1)}% ${prem > 0 ? "more" : "less"} than the real share`);
+  if (exit.rating === "poor") flags.push("Hard to sell: a $10k sale moves the price a lot");
+  if (exit.rating === "unknown") flags.push("No Solana trading pools found");
+  if (rules.length && qualityPassed <= 2) flags.push("Weak business fundamentals");
 
   const sources: Source[] = [
     { label: "Tokenized stock list", endpoint: "GET /rwas/markets?asset_type=stock", field: "[].id, symbol", value: rwa.rwaId },

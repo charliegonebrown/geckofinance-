@@ -187,7 +187,7 @@ export function StockReport({ g }: { g: StockGrade }) {
         </div>
         <div className="flex gap-6 items-center">
           {g.rules.length ? (
-            <GradeRing score={g.score} color={qColor} label={`${g.qualityPassed}/6`} sublabel="Company quality" />
+            <GradeRing score={g.score} color={qColor} label={`${g.qualityPassed}/6`} sublabel="Business quality" />
           ) : (
             <GradeRing
               score={{ good: 85, ok: 55, poor: 20, unknown: null }[g.exit.rating]}
@@ -199,22 +199,25 @@ export function StockReport({ g }: { g: StockGrade }) {
         </div>
       </div>
 
+      <CompanyOverview g={g} />
+      <InShort g={g} />
+
       <div className="grid gap-4 md:grid-cols-3">
         <div className="card p-5">
-          <div className="text-xs uppercase tracking-widest text-muted">Company quality</div>
+          <div className="text-xs uppercase tracking-widest text-muted">How good is the business?</div>
           <div className={`mt-1 font-display text-3xl font-bold ${colorText[qColor]}`}>
-            {g.rules.length ? `${g.qualityPassed}/6` : g.qualityStatus === "no10k" ? "No 10-K yet" : "n/a"}
+            {g.rules.length ? `${g.qualityPassed} of 6` : g.qualityStatus === "no10k" ? "Too new" : "n/a"}
           </div>
-          <div className="text-xs text-muted">
+          <p className="mt-1 text-sm text-muted">
             {g.rules.length
-              ? `${g.qualityAvailable}/6 rules computable from SEC 10-K data`
+              ? `Passes ${g.qualityPassed} of 6 checks on profits, cash and growth from its yearly reports.`
               : g.qualityStatus === "no10k"
-                ? "Recent IPO: graded after its first annual report"
-                : "Not scorable from SEC 10-K data"}
-          </div>
+                ? "It only recently listed, so it hasn't published a full yearly report to check yet."
+                : "Its yearly reports aren't in the US SEC format we read, so we can't check it."}
+          </p>
         </div>
         <div className="card p-5">
-          <div className="text-xs uppercase tracking-widest text-muted">Premium / discount</div>
+          <div className="text-xs uppercase tracking-widest text-muted">Token price vs real share</div>
           <div
             className={`mt-1 font-display text-3xl font-bold num ${
               g.premiumPct == null ? "text-muted" : Math.abs(g.premiumPct) < 1 ? "text-grade-green" : Math.abs(g.premiumPct) < 3 ? "text-grade-amber" : "text-grade-red"
@@ -222,32 +225,36 @@ export function StockReport({ g }: { g: StockGrade }) {
           >
             {g.premiumPct == null ? "n/a" : `${g.premiumPct > 0 ? "+" : ""}${g.premiumPct.toFixed(2)}%`}
           </div>
-          <div className="text-xs text-muted">
-            Token <span className="num">{usd(g.token.priceUsd)}</span> (CoinGecko) vs share <span className="num">{usd(g.share.price)}</span>
-            {g.share.source && <> ({g.share.source})</>}
-          </div>
+          <p className="mt-1 text-sm text-muted">
+            {g.premiumPct == null
+              ? "We couldn't get the real share price to compare."
+              : Math.abs(g.premiumPct) < 0.05
+                ? "The token costs the same as one real share."
+                : `The token costs ${Math.abs(g.premiumPct).toFixed(2)}% ${g.premiumPct > 0 ? "more" : "less"} than one real ${g.rwa.ticker} share${Math.abs(g.premiumPct) < 1 ? ", which is normal" : ""}.`}
+          </p>
+          <p className="mt-1 text-[11px] text-muted">
+            Token <span className="num">{usd(g.token.priceUsd)}</span> (CoinGecko) · share <span className="num">{usd(g.share.price)}</span>
+            {g.share.source ? ` (${g.share.source.replace(" (not CoinGecko)", "")})` : ""}
+          </p>
         </div>
         <div className="card p-5">
-          <div className="text-xs uppercase tracking-widest text-muted">Exit liquidity</div>
-          <div className={`mt-1 font-display text-3xl font-bold ${colorText[ratingColor[g.exit.rating]]}`}>{ratingWord[g.exit.rating]}</div>
-          <div className="text-xs text-muted space-y-0.5">
-            {g.exit.checks.map((c) => (
-              <div key={c.sizeUsd}>
-                Sell {usd(c.sizeUsd)}: ~<span className="num">{c.impactPct == null ? "n/a" : `${c.impactPct.toFixed(2)}%`}</span> price impact
-              </div>
-            ))}
-            <div>On-chain pools: {usd(g.token.liquidityUsd)}</div>
-          </div>
+          <div className="text-xs uppercase tracking-widest text-muted">Can you sell it easily?</div>
+          <div className={`mt-1 font-display text-3xl font-bold ${colorText[ratingColor[g.exit.rating]]}`}>{plainExit[g.exit.rating]}</div>
+          <p className="mt-1 text-sm text-muted">
+            {g.exit.checks[0].impactPct == null
+              ? "No trading pools found on Solana, so selling may be hard."
+              : `Selling $1,000 moves the price about ${g.exit.checks[0].impactPct.toFixed(2)}%; selling $10,000 about ${(g.exit.checks[1].impactPct ?? 0).toFixed(2)}%.`}
+          </p>
+          <p className="mt-1 text-[11px] text-muted">Money in Solana trading pools: {usd(g.token.liquidityUsd)}</p>
         </div>
       </div>
 
-      <CompanyOverview g={g} />
       <BuffettCard g={g} />
       <IntrinsicCard g={g} />
 
       <div className="card p-6">
-        <h2 className="font-display text-lg font-bold mb-1">Company quality rules</h2>
-        <p className="text-xs text-muted mb-4">Full-year 10-K values from SEC EDGAR companyfacts. EPS is split-adjusted. Valuation is a soft signal.</p>
+        <h2 className="font-display text-lg font-bold mb-1">The 6 business checks</h2>
+        <p className="text-xs text-muted mb-4">From the company’s yearly reports (10-K) filed with the US SEC. The last one is about price, so it counts as a soft signal.</p>
         {g.rules.length === 0 ? (
           <p className="text-sm text-muted">{g.notes[0]}</p>
         ) : (
@@ -259,9 +266,12 @@ export function StockReport({ g }: { g: StockGrade }) {
                 </span>
                 <div>
                   <div className="text-sm font-medium">
-                    {r.label} {r.soft && <span className="ml-1 rounded bg-moss-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted">soft</span>}
+                    {RULE_PLAIN[r.id]?.title ?? r.label} {r.soft && <span className="ml-1 rounded bg-moss-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted">soft</span>}
                   </div>
-                  <div className="text-xs text-muted">{r.detail}</div>
+                  {RULE_PLAIN[r.id] && <div className="text-xs text-cream/80">{RULE_PLAIN[r.id].why}</div>}
+                  <div className="text-[11px] text-muted">
+                    {r.label}. {r.detail}
+                  </div>
                 </div>
                 <div className="num text-sm md:text-right">{r.value}</div>
               </li>
@@ -272,19 +282,19 @@ export function StockReport({ g }: { g: StockGrade }) {
 
       <div className="card p-6 grid gap-3 md:grid-cols-4 text-sm">
         <div>
-          <div className="text-xs text-muted">Issuer</div>
+          <div className="text-xs text-muted">Token issued by</div>
           <div>{g.token.issuer ?? "n/a"}</div>
         </div>
         <div>
-          <div className="text-xs text-muted">Holders</div>
+          <div className="text-xs text-muted">Wallets holding it</div>
           <div className="num">{g.token.holders?.toLocaleString() ?? "n/a"}</div>
         </div>
         <div>
-          <div className="text-xs text-muted">24h volume (on-chain)</div>
+          <div className="text-xs text-muted">Traded in last 24h</div>
           <div className="num">{usd(g.token.volume24hUsd)}</div>
         </div>
         <div>
-          <div className="text-xs text-muted">Backing type</div>
+          <div className="text-xs text-muted">What backs the token</div>
           <div className="text-xs">{g.token.backing}</div>
         </div>
       </div>
@@ -319,7 +329,7 @@ function CompanyOverview({ g }: { g: StockGrade }) {
           <dd>{p.sector ?? "n/a"}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted">Industry (SEC)</dt>
+          <dt className="text-xs text-muted">Industry</dt>
           <dd>{p.industry ?? "n/a"}</dd>
         </div>
         <div>
@@ -327,7 +337,7 @@ function CompanyOverview({ g }: { g: StockGrade }) {
           <dd>{p.exchanges.length ? p.exchanges.join(", ") : "n/a"}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted">Company</dt>
+          <dt className="text-xs text-muted">Official name</dt>
           <dd className="break-words">{g.company.name ?? "n/a"}</dd>
         </div>
       </dl>
@@ -346,12 +356,22 @@ function CompanyOverview({ g }: { g: StockGrade }) {
 
 function IntrinsicCard({ g }: { g: StockGrade }) {
   const iv = g.intrinsic;
-  if (!iv) return null;
+  if (!iv)
+    return (
+      <div className="card p-5 md:p-6">
+        <h2 className="font-display text-lg font-bold">What is one share really worth?</h2>
+        <p className="mt-2 text-sm text-muted">
+          {g.qualityStatus === "no10k"
+            ? `This estimate uses the cash ${g.displayName} has produced over several full years. It only recently listed and hasn't published a full yearly report yet, so we can't work it out until it does.`
+            : "We couldn't find the yearly cash-flow figures needed to work this out."}
+        </p>
+      </div>
+    );
   const mos = Math.round(iv.inputs.marginOfSafety * 100);
   const verdict = {
-    "below-buy": { text: `Below the buy-below price: trading with more than a ${mos}% margin of safety`, color: "text-grade-green" },
-    "below-value": { text: `Below intrinsic value, but inside the ${mos}% margin of safety`, color: "text-grade-amber" },
-    "above-value": { text: "Above intrinsic value: no margin of safety", color: "text-grade-red" },
+    "below-buy": { text: `Looks cheap: the price is more than ${mos}% below the estimated worth`, color: "text-grade-green" },
+    "below-value": { text: `Slightly below the estimated worth, but without the full ${mos}% cushion`, color: "text-grade-amber" },
+    "above-value": { text: "Looks expensive: the price is above the estimated worth", color: "text-grade-red" },
   } as const;
   const v = iv.verdict ? verdict[iv.verdict] : null;
   // position markers on a simple bar from 0 to max(price, intrinsic) * 1.15
@@ -360,20 +380,24 @@ function IntrinsicCard({ g }: { g: StockGrade }) {
   return (
     <div className="card p-5 md:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-lg font-bold">Intrinsic value &amp; margin of safety</h2>
-        <span className="rounded bg-moss-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted">info only · not in the 6/6 grade</span>
+        <h2 className="font-display text-lg font-bold">What is one share really worth?</h2>
+        <span className="rounded bg-moss-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted">estimate · not in the grade</span>
       </div>
+      <p className="mt-1 text-sm text-muted">
+        “Intrinsic value” estimates what a share is worth from the cash the business should earn in future. Buffett only buys well below that number, leaving a cushion
+        (the “margin of safety”) in case the estimate is too optimistic.
+      </p>
       {!iv.available ? (
         <p className="mt-2 text-sm text-muted">Not available: {iv.reason}</p>
       ) : (
         <>
           <div className="mt-4 grid grid-cols-3 gap-3">
             <div>
-              <div className="text-xs text-muted">Intrinsic value</div>
+              <div className="text-xs text-muted">Estimated worth</div>
               <div className="num text-xl md:text-2xl font-bold">{usd(iv.perShare)}</div>
             </div>
             <div>
-              <div className="text-xs text-muted">Buy below ({mos}% MoS)</div>
+              <div className="text-xs text-muted">Cheap if below ({mos}% cushion)</div>
               <div className="num text-xl md:text-2xl font-bold text-lime-300">{usd(iv.buyBelow)}</div>
             </div>
             <div>
@@ -387,13 +411,13 @@ function IntrinsicCard({ g }: { g: StockGrade }) {
             {iv.price != null && <div className="absolute -top-1.5 h-6 w-1 rounded bg-cream" style={{ left: pos(iv.price) }} title="Share price" />}
           </div>
           <div className="mt-1.5 flex justify-between text-[10px] text-muted">
-            <span>green = buy zone</span>
+            <span>green = cheap zone</span>
             <span>white mark = price</span>
           </div>
           {v && (
             <p className={`mt-3 text-sm font-medium ${v.color}`}>
               {v.text}
-              {iv.upsidePct != null && <span className="text-muted font-normal"> ({iv.upsidePct >= 0 ? "+" : ""}{iv.upsidePct.toFixed(0)}% to intrinsic value)</span>}
+              
             </p>
           )}
           <details className="mt-3 text-xs text-muted">
@@ -437,27 +461,70 @@ function BuffettCard({ g }: { g: StockGrade }) {
   return (
     <div className="card p-5 md:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-lg font-bold">Buffett’s rules of thumb</h2>
+        <h2 className="font-display text-lg font-bold">Would Warren Buffett like it?</h2>
         <div className={`num text-2xl font-bold ${color}`}>
           {g.buffettPassed}/{g.buffett.length}
         </div>
       </div>
-      <p className="text-xs text-muted mt-1">
-        From Mary Buffett &amp; David Clark, <em>Warren Buffett and the Interpretation of Financial Statements</em>: signs of a durable competitive advantage and a strong
-        balance sheet. Ratios use 5-year averages of 10-K data; debt tests use the latest year. Shown separately from your backtested 6/6 grade.
+      <p className="text-sm text-muted mt-1">
+        Buffett looks for businesses that rivals find hard to copy and that don’t rely on borrowing. These 11 rules of thumb come from Mary Buffett &amp; David Clark’s book{" "}
+        <em>Warren Buffett and the Interpretation of Financial Statements</em>. Shown separately from the 6 business checks.
       </p>
       <ul className="mt-3 divide-y divide-line/60">
         {g.buffett.map((r) => (
           <li key={r.id} className="py-2.5 grid grid-cols-[22px_1fr_auto] gap-2 items-start">
             <span className={`leading-none text-base ${r.pass == null ? "text-muted" : r.pass ? "text-grade-green" : "text-grade-red"}`}>{r.pass == null ? "–" : r.pass ? "✓" : "✗"}</span>
             <div className="min-w-0">
-              <div className="text-sm font-medium">{r.label}</div>
-              <div className="text-xs text-muted">{r.detail}</div>
+              <div className="text-sm font-medium">{BUFFETT_PLAIN[r.id] ?? r.label}</div>
+              <div className="text-[11px] text-muted">
+                {r.label}. {r.detail}
+              </div>
             </div>
             <div className="num text-sm text-right whitespace-nowrap">{r.value}</div>
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+const plainExit = { good: "Yes", ok: "Mostly", poor: "Hard", unknown: "Unknown" } as const;
+
+const RULE_PLAIN: Record<string, { title: string; why: string }> = {
+  roe: { title: "Makes good profit on shareholders’ money", why: "For every $100 owners have in the business, it earns $15 or more a year (5-year average)." },
+  fcf: { title: "Brings in real cash, year after year", why: "After paying for equipment and buildings, cash was left over in at least 8 of every 10 years." },
+  margin: { title: "Keeps a healthy slice of each sale", why: "At least $10 of every $100 in sales ends up as profit." },
+  retained: { title: "Built mostly from its own profits", why: "More than half of what owners have in the business came from profits it kept, not new money raised." },
+  eps: { title: "Profit per share keeps growing", why: "Earnings for each share grew at least 7% a year on average, over up to 10 years." },
+  pe: { title: "Not expensive compared with its own past", why: "The share price is lower, relative to profits, than its typical level over the last 5 years." },
+};
+
+const BUFFETT_PLAIN: Record<string, string> = {
+  "b-gross": "Can charge well above its costs",
+  "b-sga": "Doesn’t need huge overhead to sell",
+  "b-rnd": "Doesn’t depend on constant new inventions",
+  "b-dep": "Doesn’t need constant new equipment",
+  "b-int": "Pays little in interest on loans",
+  "b-net": "Keeps $20+ of every $100 in sales as profit",
+  "b-eps": "Profit per share rises steadily",
+  "b-ltd": "Could pay off long-term debt in 4 years of profit",
+  "b-de": "Owes little compared with what owners have in it",
+  "b-cash": "Has more cash than debt",
+  "b-capex": "Spends little of its profit on equipment",
+};
+
+function InShort({ g }: { g: StockGrade }) {
+  const parts: string[] = [];
+  if (g.rules.length) parts.push(`The business passes ${g.qualityPassed} of 6 quality checks${g.buffett.length ? ` and ${g.buffettPassed} of ${g.buffett.length} of Buffett’s rules` : ""}.`);
+  else if (g.qualityStatus === "no10k") parts.push(`${g.displayName} listed recently, so there isn’t a full yearly report to judge the business yet.`);
+  else parts.push("We can’t judge the business from SEC reports.");
+  if (g.premiumPct != null) parts.push(Math.abs(g.premiumPct) < 1 ? "The token tracks the real share price closely." : `The token is ${Math.abs(g.premiumPct).toFixed(1)}% ${g.premiumPct > 0 ? "more expensive" : "cheaper"} than the real share.`);
+  parts.push(g.exit.rating === "good" ? "It’s easy to sell normal amounts." : g.exit.rating === "ok" ? "Selling larger amounts moves the price a bit." : g.exit.rating === "poor" ? "Selling even $10,000 could move the price a lot." : "We couldn’t find trading pools to sell into.");
+  if (g.intrinsic?.verdict) parts.push(g.intrinsic.verdict === "below-buy" ? "On our estimate, the price looks cheap." : g.intrinsic.verdict === "below-value" ? "On our estimate, the price is fair to slightly cheap." : "On our estimate, the price looks expensive.");
+  return (
+    <div className="card border-lime-300/30 p-5">
+      <div className="text-xs uppercase tracking-widest text-lime-300">In short</div>
+      <p className="mt-1.5 text-sm leading-relaxed">{parts.join(" ")}</p>
     </div>
   );
 }

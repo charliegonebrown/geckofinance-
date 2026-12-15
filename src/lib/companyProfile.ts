@@ -59,18 +59,36 @@ export function firstSentences(text: string, n: number): string {
   return text.trim();
 }
 
+const BAD_TITLE = /(initial public offering|\bIPO\b|stock|share price|list of|history of|acquisition|merger|lawsuit|controversy|\(disambiguation\))/i;
+
+async function trySummary(title: string, name: string): Promise<{ text: string; url: string } | null> {
+  if (BAD_TITLE.test(title)) return null;
+  const sum = await wikiJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`);
+  const extract: string = sum?.extract ?? "";
+  if (!extract || sum?.type === "disambiguation") return null;
+  const firstWord = name.split(/\s+/)[0].toLowerCase();
+  if (!extract.toLowerCase().includes(firstWord) || !COMPANY_WORDS.test(extract)) return null;
+  // the article should be ABOUT the company: its first sentence should start with the name
+  const lead = extract.slice(0, 80).toLowerCase();
+  if (!lead.includes(firstWord)) return null;
+  return { text: firstSentences(extract, 2), url: sum?.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(title)}` };
+}
+
+/** Two-sentence description of the company from its own Wikipedia article. */
 export async function wikiSummary(name: string, ticker: string): Promise<{ text: string; url: string } | null> {
-  const q = encodeURIComponent(`${name} company ${ticker}`);
-  const search = await wikiJson(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${q}&srlimit=3&format=json&origin=*`);
-  const hits: any[] = search?.query?.search ?? [];
-  for (const h of hits) {
-    const sum = await wikiJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(String(h.title).replace(/ /g, "_"))}`);
-    const extract: string = sum?.extract ?? "";
-    if (!extract || sum?.type === "disambiguation") continue;
-    const firstWord = name.split(/\s+/)[0].toLowerCase();
-    if (!extract.toLowerCase().includes(firstWord) || !COMPANY_WORDS.test(extract)) continue;
-    return { text: firstSentences(extract, 2), url: sum?.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(h.title)}` };
+  // 1) the article titled exactly like the company (e.g. "SpaceX", "Apple Inc.")
+  for (const t of [name, `${name} Inc.`, `${name} Corporation`]) {
+    const r = await trySummary(t, name);
+    if (r) return r;
   }
+  // 2) search, skipping articles about IPOs, stock, lists, etc.
+  const q = encodeURIComponent(`${name} company`);
+  const search = await wikiJson(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${q}&srlimit=5&format=json&origin=*`);
+  for (const h of (search?.query?.search ?? []) as any[]) {
+    const r = await trySummary(String(h.title), name);
+    if (r) return r;
+  }
+  void ticker;
   return null;
 }
 

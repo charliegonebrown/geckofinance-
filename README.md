@@ -21,7 +21,8 @@ Data provided by [CoinGecko](https://www.coingecko.com/en/api). Company financia
 | `/wallet` | Connect Phantom/Solflare (or paste any address). Every SPL / Token-2022 holding is classified (tokenized stock vs crypto), priced and graded. Summary: % of portfolio in low-grade assets and the biggest risk. |
 | `/stocks` | Every tokenized stock with a Solana mint (from CoinGecko’s RWA endpoints) with price, liquidity, volume, holders, issuer and a liquidity rating. |
 | `/research` | Research **any US-listed company** (every ticker in SEC's list, thousands of companies): description, sector, the 6 business checks, the 11 lasting-edge checks, 10 years of key figures, and a valuation calculator where every assumption (growth, years, required return, long-term growth, safety cushion, shares, cash, debt, price) can be changed, with Careful/Base/Hopeful presets. Or enter a company's numbers yourself (any company, any country) and get the same checks on one year of data. |
-| `/backtest` | Bucketed results of the point-in-time backtest, including dead tokens, with an honest verdict. |
+| `/backtest` | Run the point-in-time backtest **in your browser with your own CoinGecko key** (Quick 40 / Standard 120 / Large 250 tokens, progress bar, cancel, download JSON). Published results from `data/backtest.json` show above it when present. The key is only used for that run and never stored on the server. |
+| `/markets` | **Top crypto: news & mood.** Top 10 coins by market cap (stablecoins and wrapped copies skipped), today's Fear & Greed index (alternative.me), CoinGecko community sentiment votes per coin, the latest headlines per coin with a rough keyword tone (CoinGecko News API on paid plans; Cointelegraph/CoinDesk RSS on the free plan, labelled), and which coins move together (90-day daily-return correlations from CoinGecko price history). |
 | `/method` | The scoring rules in plain English. |
 
 Grades are colour-coded green / amber / red.
@@ -51,7 +52,7 @@ Environment variables (server-side only; nothing is exposed to the browser):
 Other commands:
 
 ```bash
-npm test             # 34 unit + integration tests, Pro and Demo plans (mocked APIs, no key needed)
+npm test             # 38 unit + integration tests, Pro and Demo plans (mocked APIs, no key needed)
 npm run rwa-index    # rebuilds data/rwa-index.json
 npm run backtest     # regenerates data/backtest.json (Demo key: ~10–15 min; Pro: ~2–3k calls, ~5–8 min)
 npm run build        # production build
@@ -74,6 +75,9 @@ All calls go through server-side API routes (`src/app/api/*`) via `src/lib/coing
 | `GET /onchain/pools/megafilter` | Backtest universe on Pro: Solana pools sampled by pool age, with no liquidity filter so dead pools are included |
 | `GET /onchain/networks/solana/pools` | Backtest universe on the free Demo plan (today's top pools by transactions and volume; survivorship-biased, labelled as such) |
 | `GET /simple/price?ids={token ids}` | Fallback token price when a tokenized stock has no indexed Solana pool price (CoinGecko coin price, labelled) |
+| `GET /coins/markets` | Top coins for the News & mood page |
+| `GET /coins/{id}/market_chart` | 90 days of daily prices to work out which coins move together |
+| `GET /news?coin_id=` | Per-coin headlines on paid plans |
 | `GET /coins/{id}` | `market_data.ath`, `ath_change_percentage`, `market_cap` for listed tokens |
 | `GET /rwas/markets?asset_type=stock` | List of tokenized stocks (the underlying stock, ticker, image) |
 | `GET /rwas/{id}?tokens=true` | Each tokenized stock’s tokens with `platforms.solana` mint and `issuer_details` |

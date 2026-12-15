@@ -113,7 +113,14 @@ export default function Landing() {
                 Grade my wallet
               </Link>
             </div>
-            <p className="mt-3 text-xs text-muted">Free · read-only · not financial advice</p>
+            <a
+              href={APK_URL}
+              download
+              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-lime-300/40 bg-lime-300/10 px-7 py-3.5 text-base font-semibold text-lime-300 transition hover:bg-lime-300/20 sm:w-auto"
+            >
+              <AndroidIcon /> Download Android app
+            </a>
+            <p className="mt-3 text-xs text-muted">Free · read-only · not financial advice · Android app 1.1 MB</p>
           </Reveal>
         </div>
       </section>
@@ -252,10 +259,28 @@ export default function Landing() {
             <Link href="/home" className="btn-lime mt-8 inline-block px-8 py-3.5 text-base">
               Open GeckoFinance →
             </Link>
+            <div className="mt-4">
+              <a href={APK_URL} download className="inline-flex items-center gap-2 text-sm font-semibold text-lime-300 hover:underline">
+                <AndroidIcon /> Or get the Android app (.apk)
+              </a>
+              <p className="mx-auto mt-2 max-w-sm text-xs text-muted">
+                Not from the Play Store yet, so Android will ask you to allow installs from your browser. That’s expected.
+              </p>
+            </div>
           </div>
         </Reveal>
       </section>
     </div>
+  );
+}
+
+const APK_URL = "/GeckoFinance.apk";
+
+function AndroidIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+      <path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.87 3.23A11.4 11.4 0 0 0 12 8.15c-1.77 0-3.43.4-4.91 1l-1.87-3.23a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z" />
+    </svg>
   );
 }
 

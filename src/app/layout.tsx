@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { Inter, Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Header, Footer } from "@/components/Header";
 import { GeckoIntro } from "@/components/GeckoIntro";
 import { WalletProviders } from "@/components/WalletProviders";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const space = Space_Grotesk({ subsets: ["latin"], variable: "--font-space", weight: ["500", "700"] });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono-jb" });
+// Fonts load in the browser (not via next/font) so the build never depends on fetching Google Fonts.
+const FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap";
 
 export const metadata: Metadata = {
   title: "GeckoFinance: honest grades for Solana tokens & tokenized stocks",
@@ -18,7 +17,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${space.variable} ${mono.variable}`}>
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link rel="stylesheet" href={FONTS_URL} />
+      </head>
       <body className="antialiased overflow-x-hidden">
         <WalletProviders>
           <GeckoIntro />

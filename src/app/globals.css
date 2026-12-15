@@ -24,6 +24,12 @@
   --font-mono: var(--font-mono-jb), ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --font-inter: "Inter";
+  --font-space: "Space Grotesk";
+  --font-mono-jb: "JetBrains Mono";
+}
+
 html,
 body {
   background: var(--color-moss-950);

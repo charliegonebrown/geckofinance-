@@ -31,7 +31,7 @@ export const GeckoDrawing = forwardRef<SVGTextElement, { scene: Scene; frame: Fr
           x={text.x}
           y={text.baseline}
           fontSize={text.size}
-          fontFamily="'Plus Jakarta Sans', Inter, system-ui, sans-serif"
+          fontFamily="'Plus Jakarta Sans', 'Inter Display', Inter, system-ui, sans-serif"
           fontWeight={800}
           letterSpacing={-text.size * 0.035}
         >

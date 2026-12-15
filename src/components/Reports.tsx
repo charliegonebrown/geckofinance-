@@ -384,8 +384,8 @@ function IntrinsicCard({ g }: { g: StockGrade }) {
         <span className="rounded bg-moss-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted">estimate · not in the grade</span>
       </div>
       <p className="mt-1 text-sm text-muted">
-        “Intrinsic value” estimates what a share is worth from the cash the business should earn in future. Buffett only buys well below that number, leaving a cushion
-        (the “margin of safety”) in case the estimate is too optimistic.
+        “Intrinsic value” estimates what a share is worth from the cash the business should earn in future. Careful investors only buy well below that number, leaving a
+        cushion (the “margin of safety”) in case the estimate is too optimistic.
       </p>
       {!iv.available ? (
         <p className="mt-2 text-sm text-muted">Not available: {iv.reason}</p>
@@ -439,7 +439,7 @@ function IntrinsicCard({ g }: { g: StockGrade }) {
                   <>
                     Adds cash <span className="num text-cream">{usd(iv.inputs.cash ?? 0)}</span> and subtracts debt{" "}
                     <span className="num text-cream">{usd(iv.inputs.debt ?? 0)}</span>
-                    {iv.inputs.balanceAsOf ? ` (balance sheet ${iv.inputs.balanceAsOf.slice(0, 4)})` : ""}, as Buffett values a business.
+                    {iv.inputs.balanceAsOf ? ` (balance sheet ${iv.inputs.balanceAsOf.slice(0, 4)})` : ""}, so the value reflects what the company owns and owes.
                   </>
                 ) : (
                   "Cash and debt weren't found in the 10-K data, so they're not included."
@@ -461,14 +461,14 @@ function BuffettCard({ g }: { g: StockGrade }) {
   return (
     <div className="card p-5 md:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-lg font-bold">Would Warren Buffett like it?</h2>
+        <h2 className="font-display text-lg font-bold">Does it have a lasting edge?</h2>
         <div className={`num text-2xl font-bold ${color}`}>
           {g.buffettPassed}/{g.buffett.length}
         </div>
       </div>
       <p className="text-sm text-muted mt-1">
-        Buffett looks for businesses that rivals find hard to copy and that don’t rely on borrowing. These 11 rules of thumb come from Mary Buffett &amp; David Clark’s book{" "}
-        <em>Warren Buffett and the Interpretation of Financial Statements</em>. Shown separately from the 6 business checks.
+        Great long-term investments are usually businesses that rivals find hard to copy and that don’t rely on borrowing. These 11 classic value-investing rules of thumb
+        check for exactly that. Shown separately from the 6 business checks.
       </p>
       <ul className="mt-3 divide-y divide-line/60">
         {g.buffett.map((r) => (
@@ -484,6 +484,13 @@ function BuffettCard({ g }: { g: StockGrade }) {
           </li>
         ))}
       </ul>
+      <details className="mt-3 text-[11px] text-muted">
+        <summary className="cursor-pointer select-none">Where these rules come from</summary>
+        <p className="mt-1">
+          Thresholds follow Mary Buffett &amp; David Clark, <em>Warren Buffett and the Interpretation of Financial Statements</em>. Ratios are 5-year averages of yearly
+          (10-K) figures; debt checks use the latest year.
+        </p>
+      </details>
     </div>
   );
 }
@@ -515,7 +522,7 @@ const BUFFETT_PLAIN: Record<string, string> = {
 
 function InShort({ g }: { g: StockGrade }) {
   const parts: string[] = [];
-  if (g.rules.length) parts.push(`The business passes ${g.qualityPassed} of 6 quality checks${g.buffett.length ? ` and ${g.buffettPassed} of ${g.buffett.length} of Buffett’s rules` : ""}.`);
+  if (g.rules.length) parts.push(`The business passes ${g.qualityPassed} of 6 quality checks${g.buffett.length ? ` and ${g.buffettPassed} of ${g.buffett.length} lasting-edge checks` : ""}.`);
   else if (g.qualityStatus === "no10k") parts.push(`${g.displayName} listed recently, so there isn’t a full yearly report to judge the business yet.`);
   else parts.push("We can’t judge the business from SEC reports.");
   if (g.premiumPct != null) parts.push(Math.abs(g.premiumPct) < 1 ? "The token tracks the real share price closely." : `The token is ${Math.abs(g.premiumPct).toFixed(1)}% ${g.premiumPct > 0 ? "more expensive" : "cheaper"} than the real share.`);

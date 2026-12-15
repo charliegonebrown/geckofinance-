@@ -336,3 +336,21 @@ body {
   background: var(--color-panel) !important;
   border: 1px solid var(--color-line);
 }
+
+/* landing page */
+.ticker-track {
+  animation: ticker 40s linear infinite;
+}
+@keyframes ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.float-slow {
+  animation: float-slow 6s ease-in-out infinite;
+}
+@keyframes float-slow {
+  50% {
+    transform: translateY(-12px);
+  }
+}

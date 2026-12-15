@@ -16,7 +16,8 @@ Data provided by [CoinGecko](https://www.coingecko.com/en/api). Company financia
 
 | Page | What you get |
 | --- | --- |
-| `/` | Gecko intro animation, paste any Solana mint, or jump to your wallet |
+| `/` | **Landing page**: the gecko-tail logo (tap to watch it crawl), live price ticker, app preview, features, how it works, an example grade, FAQ. |
+| `/home` | App home: market mood, Bitcoin, quick actions, mint search, top growing coins, top movers. |
 | `/token/[mint]` | Auto-detects the asset type. **Crypto:** 0–100 grade from 6 components, each with a plain-English reason, a sources panel tracing every number to its CoinGecko field, and backtest evidence for the score bucket. **Tokenized stock:** company quality X/6 from SEC 10-Ks, premium/discount vs the real share, $1k/$10k exit check, issuer, holders. |
 | `/wallet` | Connect Phantom/Solflare (or paste any address). Every SPL / Token-2022 holding is classified (tokenized stock vs crypto), priced and graded. Summary: % of portfolio in low-grade assets and the biggest risk. |
 | `/stocks` | Every tokenized stock with a Solana mint (from CoinGecko’s RWA endpoints) with price, liquidity, volume, holders, issuer and a liquidity rating. |

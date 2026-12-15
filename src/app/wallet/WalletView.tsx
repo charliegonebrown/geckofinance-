@@ -74,7 +74,7 @@ export function WalletView() {
         <div className="card p-10 text-center text-muted">
           <p>Connect a wallet to see a grade for every token and tokenized stock you hold.</p>
           <p className="text-xs mt-2">
-            Just want one token? <Link href="/" className="text-lime-300 underline">Paste a mint address</Link>.
+            Just want one token? <Link href="/home" className="text-lime-300 underline">Paste a mint address</Link>.
           </p>
         </div>
       )}

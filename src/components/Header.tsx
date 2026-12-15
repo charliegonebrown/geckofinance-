@@ -7,7 +7,7 @@ import { WalletButton } from "./WalletButton";
 import { IconHome, IconPulse, IconWallet, IconBuilding, IconSearch } from "./Icons";
 
 const TABS = [
-  { href: "/", label: "Home", Icon: IconHome },
+  { href: "/home", label: "Home", Icon: IconHome },
   { href: "/markets", label: "Markets", Icon: IconPulse },
   { href: "/wallet", label: "Wallet", Icon: IconWallet },
   { href: "/stocks", label: "Stocks", Icon: IconBuilding },
@@ -18,10 +18,11 @@ const MORE = [
   { href: "/method", label: "How it works" },
 ];
 
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+const isActive = (path: string, href: string) => path === href || path.startsWith(href + "/");
 
 export function Header() {
   const path = usePathname() ?? "/";
+  if (path === "/") return <LandingHeader />;
   return (
     <>
       <header className="sticky top-0 z-40 bg-moss-950/70 backdrop-blur-xl">
@@ -72,6 +73,31 @@ export function Header() {
         </ul>
       </nav>
     </>
+  );
+}
+
+function LandingHeader() {
+  return (
+    <header className="sticky top-0 z-40 bg-moss-950/70 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
+        <Link href="/" className="logo-gecko flex min-w-0 items-center gap-1.5">
+          <GeckoSvg className="h-8 w-12 shrink-0 -ml-2" title="GeckoFinance logo" />
+          <span className="truncate font-display text-[17px] md:text-lg font-extrabold tracking-tight">
+            <span className="text-lime-300">Gecko</span>Finance
+          </span>
+        </Link>
+        <nav className="hidden md:flex items-center gap-1 ml-6 text-sm">
+          {[...TABS.slice(1), ...MORE].map((t) => (
+            <Link key={t.href} href={t.href} className="rounded-full px-3 py-1.5 text-muted transition hover:text-cream">
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+        <Link href="/home" className="btn-lime ml-auto shrink-0 px-5 py-2 text-sm">
+          Open app
+        </Link>
+      </div>
+    </header>
   );
 }
 

@@ -34,12 +34,12 @@ export function MintSearch({ big = false }: { big?: boolean }) {
         <input
           value={v}
           onChange={(e) => setV(e.target.value)}
-          placeholder="Paste any Solana mint address…"
-          className={`flex-1 bg-transparent px-4 outline-none placeholder:text-muted/70 num ${big ? "text-base py-2" : "text-sm"}`}
+          placeholder="Paste a Solana mint address"
+          className={`min-w-0 flex-1 bg-transparent px-4 outline-none placeholder:text-muted/70 num ${big ? "text-base py-2" : "text-sm"}`}
           aria-label="Solana mint address"
           spellCheck={false}
         />
-        <button className="rounded-full bg-lime-300 px-5 py-2 text-sm font-semibold text-moss-950 hover:bg-lime-500 transition">Grade it</button>
+        <button className="btn-lime shrink-0 whitespace-nowrap px-5 py-2 text-sm">Grade it</button>
       </form>
       {err && <p className="mt-2 text-xs text-grade-red">{err}</p>}
       {big && (

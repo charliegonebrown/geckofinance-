@@ -32,7 +32,7 @@ export function GeckoIntro() {
     <div className="intro" aria-hidden="false" role="dialog" aria-label="GeckoFinance intro" data-testid="intro">
       <div className="gecko-track">
         <div className="gecko-walker">
-          <GeckoSvg className="w-full drop-shadow-[0_10px_30px_rgba(153,195,92,0.35)]" />
+          <GeckoSvg className="w-full drop-shadow-[0_10px_40px_rgba(212,245,60,0.35)]" />
         </div>
       </div>
       <div className="relative flex flex-col items-center">

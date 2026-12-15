@@ -2,19 +2,19 @@ import type { ReactNode } from "react";
 import type { GradeColor, Source } from "@/lib/tokenScore";
 
 export const colorText: Record<GradeColor, string> = {
-  green: "text-grade-green",
+  green: "text-lime-300",
   amber: "text-grade-amber",
   red: "text-grade-red",
   gray: "text-muted",
 };
 export const colorBg: Record<GradeColor, string> = {
-  green: "bg-grade-green",
+  green: "bg-lime-300",
   amber: "bg-grade-amber",
   red: "bg-grade-red",
   gray: "bg-muted",
 };
 export const colorRing: Record<GradeColor, string> = {
-  green: "border-grade-green/60 bg-grade-green/10",
+  green: "border-lime-300/50 bg-lime-300/10",
   amber: "border-grade-amber/60 bg-grade-amber/10",
   red: "border-grade-red/60 bg-grade-red/10",
   gray: "border-line bg-panel",
@@ -25,11 +25,11 @@ export function GradeRing({ score, color, size = 132, label, sublabel }: { score
   const r = size / 2 - 9;
   const c = 2 * Math.PI * r;
   const frac = score == null ? 0 : Math.max(0, Math.min(100, score)) / 100;
-  const stroke = { green: "#99C35C", amber: "#E3B23C", red: "#E0694F", gray: "#A9B9A0" }[color];
+  const stroke = { green: "#D4F53C", amber: "#F2B33D", red: "#F0552E", gray: "#8D957F" }[color];
   return (
     <div className="relative grid place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="#334E2B" strokeWidth={9} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="#1D2116" strokeWidth={9} fill="none" />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -40,7 +40,7 @@ export function GradeRing({ score, color, size = 132, label, sublabel }: { score
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - frac)}
-          style={{ transition: "stroke-dashoffset 1s ease-out" }}
+          style={{ transition: "stroke-dashoffset 1s ease-out", filter: `drop-shadow(0 0 6px ${stroke}66)` }}
         />
       </svg>
       <div className="absolute text-center px-2">

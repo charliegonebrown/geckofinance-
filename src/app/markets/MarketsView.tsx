@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Sparkline } from "@/components/Charts";
+import { Change, CoinLogo } from "@/app/HomeDashboard";
 import type { TopCoin, FearGreed, CoinLinks, CoinMood } from "@/lib/markets";
 import { ErrorBox, NotAdvice, Skeleton } from "@/components/ui";
 import { usd } from "@/lib/tokenScore";
@@ -19,10 +22,7 @@ function ago(iso: string | null) {
 export function MarketsView() {
   const [coins, setCoins] = useState<TopCoin[] | null>(null);
   const [fng, setFng] = useState<FearGreed | null>(null);
-  const [links, setLinks] = useState<CoinLinks[] | null>(null);
-  const [linksErr, setLinksErr] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/markets")
@@ -30,26 +30,20 @@ export function MarketsView() {
         const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
         if (!r.ok) setError(j.error ?? `HTTP ${r.status}`);
         else {
-          setCoins(j.coins);
+          setCoins((j.coins as TopCoin[]).slice(0, 10));
           setFng(j.fearGreed);
         }
       })
       .catch((e) => setError(String(e)));
-    fetch("/api/markets/links")
-      .then(async (r) => {
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) setLinksErr(j.error ?? `HTTP ${r.status}`);
-        else setLinks(j.links);
-      })
-      .catch((e) => setLinksErr(String(e)));
+    fetch("/api/markets/links").catch(() => {}); // warm the "moves together" cache for coin pages
   }, []);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl md:text-3xl font-bold">Top crypto: news &amp; mood</h1>
+        <h1 className="font-display text-2xl md:text-3xl font-extrabold">Markets</h1>
         <p className="mt-1 text-sm text-muted">
-          The biggest coins, how people feel about them, the latest headlines that may explain a rise or drop, and which coins tend to move together. Tap a coin for details.
+          The biggest coins, how people feel about them, the latest headlines that may explain a rise or drop, and which coins tend to move together. Tap a coin for its chart, mood, news and links.
         </p>
       </div>
 
@@ -63,36 +57,25 @@ export function MarketsView() {
         </div>
       )}
       {coins && (
-        <ul className="space-y-2.5">
+        <ul className="card divide-y divide-line/70 overflow-hidden">
           {coins.map((c) => (
-            <li key={c.id} className="card overflow-hidden">
-              <button onClick={() => setOpen(open === c.id ? null : c.id)} className="flex w-full items-center gap-3 p-4 text-left" aria-expanded={open === c.id}>
-                {c.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.image} alt="" className="h-9 w-9 shrink-0 rounded-full bg-ink" />
-                ) : (
-                  <div className="h-9 w-9 shrink-0 rounded-full bg-moss-800" />
-                )}
+            <li key={c.id}>
+              <Link href={`/markets/${c.id}`} className="flex w-full items-center gap-3 p-4 text-left">
+                <CoinLogo src={c.image} symbol={c.symbol} />
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold">
-                    {c.name} <span className="num text-xs text-muted">{c.symbol}</span>
-                  </div>
-                  <div className="num text-xs text-muted">#{c.rank} · {usd(c.marketCap)}</div>
+                  <div className="font-semibold truncate">{c.name}</div>
+                  <div className="num text-xs text-muted">{c.symbol} · #{c.rank}</div>
                 </div>
+                <Sparkline data={c.spark} up={(c.change7d ?? 0) >= 0} className="h-8 w-16 sm:w-24" />
                 <div className="text-right">
                   <div className="num font-semibold">{usd(c.price)}</div>
-                  <div className="num text-xs">
-                    <span className={chgColor(c.change24h)}>{chg(c.change24h)}</span> <span className="text-muted">24h</span>
-                  </div>
+                  <Change v={c.change24h} className="text-xs" />
                 </div>
-                <span className={`ml-1 text-muted transition ${open === c.id ? "rotate-180" : ""}`}>▾</span>
-              </button>
-              {open === c.id && <CoinDetail c={c} link={links?.find((l) => l.id === c.id) ?? null} linksPending={!links && !linksErr} />}
+              </Link>
             </li>
           ))}
         </ul>
       )}
-      {linksErr && <p className="text-xs text-muted">Couldn’t work out which coins move together right now ({linksErr}).</p>}
       <p className="text-[11px] text-muted">
         Prices, market caps, community votes and price history: CoinGecko. Market mood index: alternative.me. Headlines: CoinGecko News on paid plans, otherwise Cointelegraph and
         CoinDesk. Headline tone is a rough keyword guess, not a recommendation.
@@ -149,7 +132,7 @@ function FearGreedCard({ f }: { f: FearGreed }) {
   );
 }
 
-function CoinDetail({ c, link, linksPending }: { c: TopCoin; link: CoinLinks | null; linksPending: boolean }) {
+export function CoinDetail({ c, link, linksPending, hideMood = false }: { c: TopCoin; link: CoinLinks | null; linksPending: boolean; hideMood?: boolean }) {
   const [mood, setMood] = useState<CoinMood | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -168,10 +151,10 @@ function CoinDetail({ c, link, linksPending }: { c: TopCoin; link: CoinLinks | n
       : `${c.name} is ${c.change24h >= 0 ? "up" : "down"} ${Math.abs(c.change24h).toFixed(1)}% today${c.change7d != null ? ` and ${c.change7d >= 0 ? "up" : "down"} ${Math.abs(c.change7d).toFixed(1)}% this week` : ""}.`;
 
   return (
-    <div className="border-t border-line/60 p-4 space-y-4 fade-in">
+    <div className="card p-4 md:p-5 space-y-5 fade-in">
       <p className="text-sm">{move}</p>
 
-      <section>
+      {!hideMood && <section>
         <h3 className="text-xs uppercase tracking-widest text-muted">Mood</h3>
         {!mood && !err && <Skeleton className="mt-2 h-10" />}
         {err && <p className="mt-1 text-xs text-grade-red">{err}</p>}
@@ -201,7 +184,7 @@ function CoinDetail({ c, link, linksPending }: { c: TopCoin; link: CoinLinks | n
             </div>
           </div>
         )}
-      </section>
+      </section>}
 
       <section>
         <h3 className="text-xs uppercase tracking-widest text-muted">Moves together with</h3>

@@ -14,6 +14,7 @@ export type TopCoin = {
   change7d: number | null;
   marketCap: number | null;
   rank: number | null;
+  spark: number[]; // last 7 days, ~42 points
 };
 
 const STABLES = new Set(["usdt", "usdc", "dai", "usde", "usds", "fdusd", "tusd", "pyusd", "usd1", "busd", "susde", "usdtb", "rlusd"]);
@@ -21,7 +22,7 @@ const WRAPPED = /^(wrapped|staked|lido|bridged|wbtc|weth|steth|wsteth|cbbtc|weet
 
 /** Top coins by market cap, skipping stablecoins and wrapped/staked copies (they just mirror another coin). */
 export async function topCoins(n = 10): Promise<TopCoin[]> {
-  const r = await cg<any[]>("/coins/markets", { vs_currency: "usd", order: "market_cap_desc", per_page: 40, page: 1, price_change_percentage: "24h,7d" }, 300);
+  const r = await cg<any[]>("/coins/markets", { vs_currency: "usd", order: "market_cap_desc", per_page: 60, page: 1, price_change_percentage: "24h,7d", sparkline: true }, 300);
   return (r ?? [])
     .filter((c) => !STABLES.has(String(c.symbol).toLowerCase()) && !WRAPPED.test(String(c.id)) && !WRAPPED.test(String(c.name)))
     .slice(0, n)
@@ -35,7 +36,15 @@ export async function topCoins(n = 10): Promise<TopCoin[]> {
       change7d: num(c.price_change_percentage_7d_in_currency),
       marketCap: num(c.market_cap),
       rank: num(c.market_cap_rank),
+      spark: downsample((c.sparkline_in_7d?.price ?? []) as number[], 42),
     }));
+}
+
+function downsample(xs: number[], n: number): number[] {
+  const clean = xs.filter((x) => Number.isFinite(x));
+  if (clean.length <= n) return clean;
+  const step = clean.length / n;
+  return Array.from({ length: n }, (_, i) => clean[Math.floor(i * step)]).concat(clean[clean.length - 1]);
 }
 
 export type FearGreed = { value: number; label: string; history: { date: string; value: number }[]; source: string };

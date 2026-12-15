@@ -6,7 +6,7 @@ import { WalletProviders } from "@/components/WalletProviders";
 
 // Fonts load in the browser (not via next/font) so the build never depends on fetching Google Fonts.
 const FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap";
+  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap";
 
 export const metadata: Metadata = {
   title: "GeckoFinance: honest grades for Solana tokens & tokenized stocks",
@@ -14,6 +14,8 @@ export const metadata: Metadata = {
     "Connect a Solana wallet and get a quality and risk grade for every crypto token and tokenized stock you hold, with backtest evidence. Research tool, not financial advice.",
   icons: { icon: "/icon.svg" },
 };
+
+export const viewport = { themeColor: "#0a0b08" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -28,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <WalletProviders>
           <GeckoIntro />
           <Header />
-          <main className="mx-auto max-w-6xl px-4 pt-8">{children}</main>
+          <main className="mx-auto max-w-6xl px-4 pt-4 md:pt-8">{children}</main>
           <Footer />
         </WalletProviders>
       </body>

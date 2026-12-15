@@ -22,7 +22,7 @@ Data provided by [CoinGecko](https://www.coingecko.com/en/api). Company financia
 | `/stocks` | Every tokenized stock with a Solana mint (from CoinGecko’s RWA endpoints) with price, liquidity, volume, holders, issuer and a liquidity rating. |
 | `/research` | Research **any US-listed company** (every ticker in SEC's list, thousands of companies): description, sector, the 6 business checks, the 11 lasting-edge checks, 10 years of key figures, and a valuation calculator where every assumption (growth, years, required return, long-term growth, safety cushion, shares, cash, debt, price) can be changed, with Careful/Base/Hopeful presets. Or enter a company's numbers yourself (any company, any country) and get the same checks on one year of data. |
 | `/backtest` | Run the point-in-time backtest **in your browser with your own CoinGecko key** (Quick 40 / Standard 120 / Large 250 tokens, progress bar, cancel, download JSON). Published results from `data/backtest.json` show above it when present. The key is only used for that run and never stored on the server. |
-| `/markets` | **Top crypto: news & mood.** Top 10 coins by market cap (stablecoins and wrapped copies skipped), today's Fear & Greed index (alternative.me), CoinGecko community sentiment votes per coin, the latest headlines per coin with a rough keyword tone (CoinGecko News API on paid plans; Cointelegraph/CoinDesk RSS on the free plan, labelled), and which coins move together (90-day daily-return correlations from CoinGecko price history). |
+| `/markets`, `/markets/[id]` | **Markets.** Each coin has its own page with a draggable price chart (1 day to 1 year), a community-mood bar, headlines and links. **Top crypto: news & mood.** Top 10 coins by market cap (stablecoins and wrapped copies skipped), today's Fear & Greed index (alternative.me), CoinGecko community sentiment votes per coin, the latest headlines per coin with a rough keyword tone (CoinGecko News API on paid plans; Cointelegraph/CoinDesk RSS on the free plan, labelled), and which coins move together (90-day daily-return correlations from CoinGecko price history). |
 | `/method` | The scoring rules in plain English. |
 
 Grades are colour-coded green / amber / red.
@@ -177,7 +177,9 @@ The screenshots below were rendered with the test fixtures (mocked API responses
 | --- | --- |
 | ![Crypto](docs/screenshots/crypto.jpg) | ![Stock](docs/screenshots/stock.jpg) |
 
-![Home](docs/screenshots/home.jpg)
+| Home | Coin |
+| --- | --- |
+| ![Home](docs/screenshots/home.jpg) | ![Coin](docs/screenshots/coin.jpg) |
 
 ## Demo video
 

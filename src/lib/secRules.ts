@@ -373,6 +373,9 @@ export type IntrinsicValue = {
     growth: number | null; // stage-1 growth used
     growthSource: string;
     shares: number | null;
+    cash: number | null; // added to the business value
+    debt: number | null; // subtracted from the business value
+    balanceAsOf: string | null;
     discountRate: number;
     terminalGrowth: number;
     marginOfSafety: number;
@@ -387,7 +390,11 @@ function cagr(first: Point, last: Point): number | null {
   return Math.pow(last.val / first.val, 1 / n) - 1;
 }
 
-export function intrinsicValue(fin: StockFinancials, price: number | null): IntrinsicValue {
+export function intrinsicValue(
+  fin: StockFinancials,
+  price: number | null,
+  balance: { cash: number | null; totalDebt: number | null; asOf: string | null } | null = null,
+): IntrinsicValue {
   const D = DCF;
   const base: IntrinsicValue = {
     available: false,
@@ -396,7 +403,7 @@ export function intrinsicValue(fin: StockFinancials, price: number | null): Intr
     price,
     upsidePct: null,
     verdict: null,
-    inputs: { fcfStart: null, fcfYears: [], growth: null, growthSource: "", shares: null, discountRate: D.discountRate, terminalGrowth: D.terminalGrowth, marginOfSafety: D.marginOfSafety },
+    inputs: { fcfStart: null, fcfYears: [], growth: null, growthSource: "", shares: null, cash: balance?.cash ?? null, debt: balance?.totalDebt ?? null, balanceAsOf: balance?.asOf ?? null, discountRate: D.discountRate, terminalGrowth: D.terminalGrowth, marginOfSafety: D.marginOfSafety },
     projection: [],
     terminalPv: null,
   };
@@ -449,7 +456,8 @@ export function intrinsicValue(fin: StockFinancials, price: number | null): Intr
   }
   const tv = (cf * (1 + D.terminalGrowth)) / (D.discountRate - D.terminalGrowth);
   const tvPv = tv / Math.pow(1 + D.discountRate, D.years);
-  const perShare = (pvSum + tvPv) / shares;
+  // Buffett-style: value of the business's cash flows, plus cash it holds, minus debt it owes
+  const perShare = (pvSum + tvPv + (balance?.cash ?? 0) - (balance?.totalDebt ?? 0)) / shares;
   const buyBelow = perShare * (1 - D.marginOfSafety);
   const verdict = price == null ? null : price <= buyBelow ? "below-buy" : price <= perShare ? "below-value" : "above-value";
   return {

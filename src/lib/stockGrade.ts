@@ -3,6 +3,7 @@ import { cached } from "./cache";
 import { companyFacts, companyFactsUrl, lookupCik } from "./sec";
 import { extractFinancials, evaluateRules, intrinsicValue, type IntrinsicValue, type Rule, type StockFinancials } from "./secRules";
 import { companyProfile, shortIssuer, type CompanyProfile } from "./companyProfile";
+import { extractBuffett, evaluateBuffett, latestBalance, type BuffettInputs } from "./buffett";
 import { sharePrices, toPriceLookup } from "./prices";
 import { tokenMarkets, rwaByMint, type RwaToken } from "./rwa";
 import { exitChecks, premiumPct, type ExitCheck } from "./slippage";
@@ -21,6 +22,10 @@ export type StockGrade = {
   /** Discounted-cash-flow intrinsic value with margin of safety. Informational, not scored. */
   intrinsic: IntrinsicValue | null;
   rules: Rule[];
+  /** Buffett's rules of thumb (separate checklist, not part of the backtested 6/6). */
+  buffett: Rule[];
+  buffettPassed: number;
+  buffettAvailable: number;
   /** ok = rules scored; no10k = SEC-registered but no full-year 10-K yet (e.g. recent IPO); ifrs = files 20-F/IFRS; noCik = not in SEC list */
   qualityStatus: "ok" | "no10k" | "ifrs" | "noCik";
   qualityPassed: number;
@@ -44,13 +49,13 @@ export type StockGrade = {
   fetchedAt: string;
 };
 
-type FinResult = { fin: StockFinancials | null; ifrs: boolean };
+type FinResult = { fin: StockFinancials | null; ifrs: boolean; buffett: BuffettInputs | null };
 
 async function financialsForCik(cik: number): Promise<FinResult> {
   return cached(`fin:${cik}`, 24 * 3600_000, async () => {
     const cf = await companyFacts(cik);
-    if (!cf) return { fin: null, ifrs: false };
-    return { fin: extractFinancials(cf), ifrs: !!cf?.facts?.["ifrs-full"] };
+    if (!cf) return { fin: null, ifrs: false, buffett: null };
+    return { fin: extractFinancials(cf), ifrs: !!cf?.facts?.["ifrs-full"], buffett: extractBuffett(cf) };
   });
 }
 
@@ -76,12 +81,16 @@ export async function gradeStockToken(mint: string, rwaHint?: RwaToken): Promise
   const profileP = companyProfile(entry?.cik ?? null, rwa.rwaName, rwa.ticker).catch(() => null);
   let rules: Rule[] = [];
   let intrinsic: IntrinsicValue | null = null;
+  let buffett: Rule[] = [];
   let qualityStatus: StockGrade["qualityStatus"] = "noCik";
   if (entry) {
-    const r = await financialsForCik(entry.cik).catch(() => ({ fin: null, ifrs: false }) as FinResult);
+    const r = await financialsForCik(entry.cik).catch(() => ({ fin: null, ifrs: false, buffett: null }) as FinResult);
     if (r.fin && r.fin.netIncome.length) {
       rules = evaluateRules(r.fin, toPriceLookup(prices));
-      intrinsic = intrinsicValue(r.fin, prices?.current ?? null);
+      if (r.buffett) {
+        buffett = evaluateBuffett(r.buffett, r.fin);
+        intrinsic = intrinsicValue(r.fin, prices?.current ?? null, latestBalance(r.buffett, r.fin));
+      } else intrinsic = intrinsicValue(r.fin, prices?.current ?? null);
       qualityStatus = "ok";
     } else if (r.ifrs) {
       qualityStatus = "ifrs";
@@ -134,6 +143,9 @@ export async function gradeStockToken(mint: string, rwaHint?: RwaToken): Promise
     intrinsic,
     company: { name: entry?.title ?? null, cik: entry?.cik ?? null, secUrl: entry ? `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${entry.cik}` : null },
     rules,
+    buffett,
+    buffettPassed: buffett.filter((r) => r.pass === true).length,
+    buffettAvailable: buffett.filter((r) => r.pass !== null).length,
     qualityStatus,
     qualityPassed,
     qualityAvailable,

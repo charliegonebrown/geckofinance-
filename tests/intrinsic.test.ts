@@ -64,3 +64,30 @@ test("sentence splitting keeps abbreviations", async () => {
   assert.equal(firstSentences("Apple Inc. is a U.S. company. It makes phones. Third.", 2), "Apple Inc. is a U.S. company. It makes phones.");
   assert.equal(firstSentences("One sentence only", 2), "One sentence only");
 });
+
+test("Buffett checklist: strong company passes, weak company fails the right rules", async () => {
+  const { extractBuffett, evaluateBuffett, latestBalance } = await import("../src/lib/buffett");
+  const strongCf = makeCompanyFacts({ strong: true });
+  const strong = evaluateBuffett(extractBuffett(strongCf), extractFinancials(strongCf));
+  assert.equal(strong.length, 11);
+  const failed = strong.filter((r) => r.pass !== true).map((r) => `${r.id}:${r.value}:${r.detail}`);
+  assert.deepEqual(failed, []);
+  const byId = Object.fromEntries(strong.map((r) => [r.id, r]));
+  assert.equal(byId["b-gross"].value, "60.0%");
+  assert.equal(byId["b-ltd"].value, "2.0 yrs");
+
+  const weakCf = makeCompanyFacts({ strong: false });
+  const weak = Object.fromEntries(evaluateBuffett(extractBuffett(weakCf), extractFinancials(weakCf)).map((r) => [r.id, r]));
+  for (const id of ["b-gross", "b-sga", "b-int", "b-net", "b-eps", "b-ltd", "b-de"]) assert.equal(weak[id].pass, false, id);
+
+  const bal = latestBalance(extractBuffett(strongCf), extractFinancials(strongCf));
+  assert.ok(bal.cash! > 0 && bal.totalDebt! > 0);
+});
+
+test("intrinsic value adds cash and subtracts debt", () => {
+  const fin = extractFinancials(withShares(makeCompanyFacts({ strong: true }), 100e6));
+  const plain = intrinsicValue(fin, 50);
+  const adj = intrinsicValue(fin, 50, { cash: 3e9, totalDebt: 1e9, asOf: "2025-12-31" });
+  assert.ok(Math.abs(adj.perShare! - plain.perShare! - 2e9 / 100e6) < 1e-6);
+  assert.equal(adj.inputs.cash, 3e9);
+});

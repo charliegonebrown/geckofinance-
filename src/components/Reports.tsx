@@ -242,6 +242,7 @@ export function StockReport({ g }: { g: StockGrade }) {
       </div>
 
       <CompanyOverview g={g} />
+      <BuffettCard g={g} />
       <IntrinsicCard g={g} />
 
       <div className="card p-6">
@@ -409,12 +410,54 @@ function IntrinsicCard({ g }: { g: StockGrade }) {
                 Discounted at <span className="num text-cream">{(iv.inputs.discountRate * 100).toFixed(0)}%</span>/yr; divided by{" "}
                 <span className="num text-cream">{iv.inputs.shares ? (iv.inputs.shares / 1e6).toFixed(0) + "M" : "n/a"}</span> diluted shares.
               </li>
-              <li>Ignores cash and debt on the balance sheet. Small changes to growth or discount rate move the result a lot, so treat it as a rough range.</li>
+              <li>
+                {iv.inputs.cash != null || iv.inputs.debt != null ? (
+                  <>
+                    Adds cash <span className="num text-cream">{usd(iv.inputs.cash ?? 0)}</span> and subtracts debt{" "}
+                    <span className="num text-cream">{usd(iv.inputs.debt ?? 0)}</span>
+                    {iv.inputs.balanceAsOf ? ` (balance sheet ${iv.inputs.balanceAsOf.slice(0, 4)})` : ""}, as Buffett values a business.
+                  </>
+                ) : (
+                  "Cash and debt weren't found in the 10-K data, so they're not included."
+                )}
+              </li>
+              <li>Small changes to growth or discount rate move the result a lot, so treat it as a rough range; the margin of safety is there to absorb that.</li>
               <li>Your own 2014–2026 backtest found DCF didn’t improve stock picks, so it’s shown for context and not scored. Settings live in <code className="num">src/lib/config.ts</code>.</li>
             </ul>
           </details>
         </>
       )}
+    </div>
+  );
+}
+
+function BuffettCard({ g }: { g: StockGrade }) {
+  if (!g.buffett?.length) return null;
+  const color = g.buffettAvailable === 0 ? "text-muted" : g.buffettPassed / g.buffettAvailable >= 0.75 ? "text-grade-green" : g.buffettPassed / g.buffettAvailable >= 0.5 ? "text-grade-amber" : "text-grade-red";
+  return (
+    <div className="card p-5 md:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-lg font-bold">Buffett’s rules of thumb</h2>
+        <div className={`num text-2xl font-bold ${color}`}>
+          {g.buffettPassed}/{g.buffett.length}
+        </div>
+      </div>
+      <p className="text-xs text-muted mt-1">
+        From Mary Buffett &amp; David Clark, <em>Warren Buffett and the Interpretation of Financial Statements</em>: signs of a durable competitive advantage and a strong
+        balance sheet. Ratios use 5-year averages of 10-K data; debt tests use the latest year. Shown separately from your backtested 6/6 grade.
+      </p>
+      <ul className="mt-3 divide-y divide-line/60">
+        {g.buffett.map((r) => (
+          <li key={r.id} className="py-2.5 grid grid-cols-[22px_1fr_auto] gap-2 items-start">
+            <span className={`leading-none text-base ${r.pass == null ? "text-muted" : r.pass ? "text-grade-green" : "text-grade-red"}`}>{r.pass == null ? "–" : r.pass ? "✓" : "✗"}</span>
+            <div className="min-w-0">
+              <div className="text-sm font-medium">{r.label}</div>
+              <div className="text-xs text-muted">{r.detail}</div>
+            </div>
+            <div className="num text-sm text-right whitespace-nowrap">{r.value}</div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

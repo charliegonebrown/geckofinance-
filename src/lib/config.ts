@@ -117,3 +117,21 @@ export const DCF = {
   fcfAvgYears: 3, // starting free cash flow = average of the last N fiscal years
   marginOfSafety: 0.3, // "buy below" = intrinsic value x (1 - 30%)
 } as const;
+
+/**
+ * Buffett's rules of thumb (Mary Buffett & David Clark, "Warren Buffett and the
+ * Interpretation of Financial Statements"). Shown as a separate checklist.
+ */
+export const BUFFETT = {
+  avgYears: 5, // "consistently": ratios are averaged over the last 5 fiscal years
+  minGrossMargin: 0.4,
+  maxSgaToGross: 0.3,
+  maxRndToGross: 0.3,
+  maxDepToGross: 0.1,
+  maxInterestToOpInc: 0.15,
+  minNetMargin: 0.2,
+  minEpsUpShare: 0.7, // EPS up in at least 70% of years
+  maxDebtYears: 4, // long-term debt payable from 3-4 years of net earnings
+  maxAdjDebtToEquity: 0.8, // total liabilities / (equity + treasury stock)
+  maxCapexToEarnings: 0.25,
+} as const;

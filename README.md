@@ -50,7 +50,7 @@ Environment variables (server-side only; nothing is exposed to the browser):
 Other commands:
 
 ```bash
-npm test             # 26 unit + integration tests, Pro and Demo plans (mocked APIs, no key needed)
+npm test             # 28 unit + integration tests, Pro and Demo plans (mocked APIs, no key needed)
 npm run rwa-index    # rebuilds data/rwa-index.json
 npm run backtest     # regenerates data/backtest.json (Demo key: ~10–15 min; Pro: ~2–3k calls, ~5–8 min)
 npm run build        # production build
@@ -123,7 +123,9 @@ These rules came from the author’s own backtest of US stocks (2014–2026): pr
 
 **Company overview:** sector (mapped from the SEC SIC industry code in `data.sec.gov/submissions`), SEC industry, exchange, and a two-sentence description from Wikipedia (labelled as such).
 
-**Intrinsic value & margin of safety (info only, not scored):** two-stage discounted free cash flow. Start from the average of the last 3 years' free cash flow (10-K), grow at the split-adjusted EPS growth rate (capped at 15%) for 5 years, fade to 3% by year 10, then 3% forever, discount at 10%, divide by diluted shares. "Buy below" = intrinsic value × (1 − 30% margin of safety). All settings are in `DCF` in `src/lib/config.ts`. It is kept out of the X/6 grade because the author's own backtest found DCF didn't improve picks.
+**Buffett's rules of thumb (separate X/11 checklist):** from Mary Buffett & David Clark, *Warren Buffett and the Interpretation of Financial Statements*, computed from 10-K data (ratios = 5-year averages, debt tests = latest year): gross margin ≥ 40%; SG&A ≤ 30% of gross profit; R&D ≤ 30% of gross profit; depreciation ≤ 10% of gross profit; interest ≤ 15% of operating income; net margin ≥ 20%; EPS positive and rising over 10 years; long-term debt ≤ 4 years of net earnings; total liabilities ÷ (equity + treasury stock) < 0.80; more cash than debt; capex ≤ 25% of net earnings. Thresholds live in `BUFFETT` in `src/lib/config.ts`. Kept separate from the backtested 6/6 grade.
+
+**Intrinsic value & margin of safety (info only, not scored):** two-stage discounted free cash flow. Start from the average of the last 3 years' free cash flow (10-K), grow at the split-adjusted EPS growth rate (capped at 15%) for 5 years, fade to 3% by year 10, then 3% forever, discount at 10%, add cash and subtract total debt from the latest 10-K balance sheet, divide by diluted shares. "Buy below" = intrinsic value × (1 − 30% margin of safety). All settings are in `DCF` in `src/lib/config.ts`. It is kept out of the X/6 grade because the author's own backtest found DCF didn't improve picks.
 
 **Token health:** premium/discount of the token vs the underlying share; exit check for $1k and $10k (constant-product price-impact estimate from on-chain pool liquidity: good ≤ 1%, fair ≤ 3%, else poor); issuer and backing shown, not scored.
 

@@ -1,5 +1,5 @@
 /** Fetches CoinGecko on-chain data for a Solana token and turns it into a grade. */
-import { cg, cgMaybe, num, SOLANA } from "./coingecko";
+import { cg, cgMaybe, num, SOLANA, IS_DEMO, MULTI_CHUNK } from "./coingecko";
 import {
   buildComponents,
   overallScore,
@@ -55,7 +55,8 @@ async function poolAth(poolAddress: string): Promise<{ ath: number | null; days:
   let before: number | undefined = undefined;
   let ath: number | null = null;
   let days = 0;
-  for (let page = 0; page < 4; page++) {
+  // Demo keys get ~6 months of OHLCV in one call; Pro pages back up to ~2 years.
+  for (let page = 0; page < (IS_DEMO ? 1 : 4); page++) {
     const r: any = await cgMaybe(
       `/onchain/networks/${SOLANA}/pools/${poolAddress}/ohlcv/day`,
       { aggregate: 1, limit: 180, currency: "usd", token: "base", before_timestamp: before },
@@ -107,7 +108,8 @@ export async function gradeCryptoToken(mint: string): Promise<TokenGrade> {
     top10 != null
       ? { label: "Top-10 holder share", endpoint: `GET ${tokenPath}/info`, field: "data.attributes.holders.distribution_percentage.top_10", value: `${top10}%` }
       : null;
-  if (top10 == null) {
+  // top_holders is a paid-plan endpoint, so it is only tried with a Pro key.
+  if (top10 == null && !IS_DEMO) {
     const th = await cgMaybe<any>(`${tokenPath}/top_holders`, { holders: 10 }, 1800);
     const hs: any[] = th?.data?.attributes?.holders ?? [];
     if (hs.length) {
@@ -219,11 +221,11 @@ export type TokenQuote = {
   liquidityUsd: number | null;
 };
 
-/** Batch price lookup for wallet holdings (50 addresses per call on Analyst). */
+/** Batch price lookup for wallet holdings (50 addresses per call on Analyst, 30 on Demo). */
 export async function quoteTokens(mints: string[]): Promise<Map<string, TokenQuote>> {
   const out = new Map<string, TokenQuote>();
   const chunks: string[][] = [];
-  for (let i = 0; i < mints.length; i += 50) chunks.push(mints.slice(i, i + 50));
+  for (let i = 0; i < mints.length; i += MULTI_CHUNK) chunks.push(mints.slice(i, i + MULTI_CHUNK));
   await mapLimit(chunks, 3, async (chunk) => {
     const r = await cgMaybe<any>(`/onchain/networks/${SOLANA}/tokens/multi/${chunk.join(",")}`, undefined, 120);
     for (const t of r?.data ?? []) {

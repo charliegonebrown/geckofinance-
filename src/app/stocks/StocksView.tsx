@@ -111,7 +111,7 @@ export function StocksView() {
                   <td className="p-3 num text-right">{usd(r.priceUsd)}</td>
                   <td className="p-3 num text-right">{usd(r.liquidityUsd)}</td>
                   <td className="p-3 num text-right">{usd(r.volume24hUsd)}</td>
-                  <td className="p-3 num text-right">{r.holders?.toLocaleString() ?? "n/a"}</td>
+                  <td className="p-3 num text-right">{r.holders?.toLocaleString() ?? <span className="text-muted" title="Open the stock to see holders">—</span>}</td>
                   <td className="p-3">
                     <Pill color={ratingColor[r.liquidityRating]}>{ratingWord[r.liquidityRating]}</Pill>
                   </td>

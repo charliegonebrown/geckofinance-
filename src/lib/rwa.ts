@@ -1,6 +1,7 @@
 /** Tokenized stocks on Solana, from CoinGecko's RWA endpoints. */
-import { cg, cgMaybe, num, SOLANA } from "./coingecko";
+import { cg, cgMaybe, num, SOLANA, IS_DEMO, MULTI_CHUNK } from "./coingecko";
 import { cached, mapLimit } from "./cache";
+import rwaIndex from "../../data/rwa-index.json";
 
 export type RwaToken = {
   rwaId: string;
@@ -17,9 +18,12 @@ export type RwaToken = {
 
 const SOLANA_PLATFORM_KEYS = ["solana", "Solana", "sol"];
 
-async function stockRwas(): Promise<any[]> {
+/** On a Demo key a live build is limited to the largest stocks so it fits in one request. */
+export const DEMO_LIVE_LIMIT = 20;
+
+async function stockRwas(maxPages = 6): Promise<any[]> {
   const all: any[] = [];
-  for (let page = 1; page <= 6; page++) {
+  for (let page = 1; page <= maxPages; page++) {
     const r = await cg<any[]>("/rwas/markets", { asset_type: "stock", per_page: 250, page }, 6 * 3600);
     if (!Array.isArray(r) || !r.length) break;
     all.push(...r);
@@ -28,11 +32,21 @@ async function stockRwas(): Promise<any[]> {
   return all;
 }
 
-/** Every tokenized stock token that has a Solana mint. Built once and cached for 6 hours. */
-export async function solanaTokenizedStocks(): Promise<RwaToken[]> {
-  return cached("rwa:solana", 6 * 3600_000, async () => {
-    const rwas = await stockRwas();
-    const lists = await mapLimit(rwas, 8, async (r: any) => {
+/** Snapshot written by `npm run rwa-index` (data/rwa-index.json), if it has been built. */
+export function rwaSnapshot(): { generatedAt: string | null; tokens: RwaToken[] } {
+  const idx = rwaIndex as unknown as { generatedAt: string | null; tokens: RwaToken[] };
+  return { generatedAt: idx.generatedAt ?? null, tokens: Array.isArray(idx.tokens) ? idx.tokens : [] };
+}
+
+/**
+ * Live build: /rwas/markets (stocks) then /rwas/{id}?tokens=true for each one.
+ * `limit` caps how many stocks get the per-stock call (largest market caps first).
+ */
+export async function buildSolanaTokenizedStocks(limit?: number, onProgress?: (done: number, total: number) => void): Promise<RwaToken[]> {
+  let rwas = await stockRwas(limit ? Math.ceil(limit / 250) : 6);
+  if (limit) rwas = rwas.slice(0, limit);
+  let done = 0;
+  const lists = await mapLimit(rwas, IS_DEMO ? 1 : 8, async (r: any) => {
       const d = await cgMaybe<any>(`/rwas/${r.id}`, { tokens: true }, 6 * 3600);
       const toks: any[] = d?.tokens ?? [];
       const out: RwaToken[] = [];
@@ -53,9 +67,21 @@ export async function solanaTokenizedStocks(): Promise<RwaToken[]> {
           issuerName: t.issuer_details?.name ?? null,
         });
       }
-      return out;
-    });
-    return lists.flat();
+    onProgress?.(++done, rwas.length);
+    return out;
+  });
+  return lists.flat();
+}
+
+/**
+ * Every tokenized stock token with a Solana mint. Uses the committed snapshot when it exists,
+ * otherwise builds live (all stocks on Pro, the largest ${DEMO_LIVE_LIMIT} on Demo). Cached 6 hours.
+ */
+export async function solanaTokenizedStocks(): Promise<RwaToken[]> {
+  return cached("rwa:solana", 6 * 3600_000, async () => {
+    const snap = rwaSnapshot();
+    if (snap.tokens.length) return snap.tokens;
+    return buildSolanaTokenizedStocks(IS_DEMO ? DEMO_LIVE_LIMIT : undefined);
   });
 }
 
@@ -76,7 +102,7 @@ export type TokenMarket = {
 export async function tokenMarkets(mints: string[], withHolders: boolean): Promise<Map<string, TokenMarket>> {
   const out = new Map<string, TokenMarket>();
   const chunks: string[][] = [];
-  for (let i = 0; i < mints.length; i += 50) chunks.push(mints.slice(i, i + 50));
+  for (let i = 0; i < mints.length; i += MULTI_CHUNK) chunks.push(mints.slice(i, i + MULTI_CHUNK));
   await mapLimit(chunks, 3, async (c) => {
     const r = await cgMaybe<any>(`/onchain/networks/${SOLANA}/tokens/multi/${c.join(",")}`, undefined, 300);
     for (const t of r?.data ?? []) {

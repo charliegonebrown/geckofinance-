@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { MINT, STOCK_MINT, OWNER } from "./fixtures";
 import { installMock, calls, state } from "./mockFetch";
 
-before(installMock);
+before(() => installMock("pro"));
 
 
 test("crypto token grade assembles all six components with sources", async () => {

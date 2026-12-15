@@ -5,6 +5,7 @@ import { rwaByMint } from "./rwa";
 import { gradeStockToken } from "./stockGrade";
 import { historyFor, type BucketStats } from "./backtest";
 import { mapLimit } from "./cache";
+import { IS_DEMO } from "./coingecko";
 import type { GradeColor } from "./tokenScore";
 
 export type Row = {
@@ -32,8 +33,9 @@ export type Summary = {
   biggestRisk: string;
 };
 
-export const MAX_GRADED_CRYPTO = 15;
-export const MAX_GRADED_STOCKS = 10;
+// The free Demo key allows ~30 calls/min, so fewer holdings are graded per wallet load.
+export const MAX_GRADED_CRYPTO = IS_DEMO ? 4 : 15;
+export const MAX_GRADED_STOCKS = IS_DEMO ? 3 : 10;
 
 export async function gradeRow(base: Omit<Row, "score" | "color" | "gradeLabel" | "flags" | "history">): Promise<Row> {
   try {
@@ -130,10 +132,13 @@ export async function gradeWallet(owner: string): Promise<{ rows: Row[]; summary
       score: null,
       color: "gray" as GradeColor,
       gradeLabel: b.type === "unpriced" ? "no data" : "not graded",
-      flags: b.type === "unpriced" ? ["CoinGecko has no on-chain price for this token"] : ["Below $1 or outside the top holdings; paste the mint to grade it"],
+      flags: b.type === "unpriced" ? ["CoinGecko has no on-chain price for this token"] : ["Not graded in this view; tap to grade it"],
       history: null,
     };
   });
-  if (skipped) notes.push(`${skipped} small or unpriced holdings were listed but not graded, to keep API usage reasonable.`);
+  if (skipped)
+    notes.push(
+      `${skipped} holdings were listed but not graded (only the largest ${MAX_GRADED_CRYPTO} crypto and ${MAX_GRADED_STOCKS} stock holdings are graded per load${IS_DEMO ? " on the free API plan" : ""}). Tap any row to grade it.`,
+    );
   return { rows, summary: summarize(rows), skipped, notes };
 }

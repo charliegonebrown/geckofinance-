@@ -9,7 +9,11 @@ function respond(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-export function installMock() {
+export function installMock(plan: "pro" | "demo" = "pro") {
+  process.env.COINGECKO_PLAN = plan;
+  const cgHost = plan === "pro" ? "pro-api.coingecko.com" : "api.coingecko.com";
+  const cgHeader = plan === "pro" ? "x-cg-pro-api-key" : "x-cg-demo-api-key";
+  const multiMax = plan === "pro" ? 50 : 30;
   process.env.COINGECKO_API_KEY = "test-key";
   process.env.SOLANA_RPC_URL = "https://rpc.test";
   globalThis.fetch = (async (input: any, init?: any) => {
@@ -29,16 +33,19 @@ export function installMock() {
           : [{ account: { data: { parsed: { info: { mint: STOCK_MINT, tokenAmount: { uiAmountString: "3", decimals: 8 } } } } } }];
       return respond({ jsonrpc: "2.0", id: 1, result: { value: accounts } });
     }
-    if (u.host === "pro-api.coingecko.com") {
-      assert.equal(headers["x-cg-pro-api-key"], "test-key", "CoinGecko key must be sent as a header");
+    if (u.host === cgHost) {
+      assert.equal(headers[cgHeader], "test-key", `CoinGecko key must be sent as the ${cgHeader} header`);
       if (p === `/onchain/networks/solana/tokens/${MINT}`) return respond(tokenResponse());
       if (p === `/onchain/networks/solana/tokens/${MINT}/info`) return respond(infoResponse(MINT, state.holdersAvailable));
       if (p === `/onchain/networks/solana/tokens/${MINT}/pools`) return respond(poolsResponse());
-      if (p === `/onchain/networks/solana/tokens/${MINT}/top_holders`) return respond({ data: { attributes: { holders: [] } } });
+      if (p === `/onchain/networks/solana/tokens/${MINT}/top_holders`) {
+        assert.equal(plan, "pro", "top_holders is Pro-only and must not be called on Demo");
+        return respond({ data: { attributes: { holders: [] } } });
+      }
       if (p === `/coins/jupiter-exchange-solana`) return respond(coinResponse());
       if (p.startsWith(`/onchain/networks/solana/tokens/multi/`)) {
         const addrs = p.split("/").pop()!.split(",");
-        assert.ok(addrs.length <= 50, "multi endpoint takes at most 50 addresses");
+        assert.ok(addrs.length <= multiMax, `multi endpoint takes at most ${multiMax} addresses on ${plan}`);
         return respond({
           data: addrs
             .filter((a) => a === MINT || a === STOCK_MINT || a === "So11111111111111111111111111111111111111112")

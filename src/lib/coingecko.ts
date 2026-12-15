@@ -1,10 +1,19 @@
 /**
- * Server-side CoinGecko Pro API client. The key is read from COINGECKO_API_KEY and
+ * Server-side CoinGecko API client. The key is read from COINGECKO_API_KEY and
  * is only ever sent from the server (API routes / scripts), never from the browser.
+ *
+ * COINGECKO_PLAN=demo (default, free key) uses api.coingecko.com + x-cg-demo-api-key
+ * and stays under ~30 calls/min. COINGECKO_PLAN=pro (Analyst+) uses pro-api.coingecko.com.
  */
 import { cached, makeSpacer } from "./cache";
 
-export const CG_BASE = process.env.COINGECKO_BASE_URL || "https://pro-api.coingecko.com/api/v3";
+export const CG_PLAN: "demo" | "pro" = (process.env.COINGECKO_PLAN || "demo").toLowerCase() === "pro" ? "pro" : "demo";
+export const IS_DEMO = CG_PLAN === "demo";
+export const CG_BASE =
+  process.env.COINGECKO_BASE_URL || (IS_DEMO ? "https://api.coingecko.com/api/v3" : "https://pro-api.coingecko.com/api/v3");
+export const CG_KEY_HEADER = IS_DEMO ? "x-cg-demo-api-key" : "x-cg-pro-api-key";
+/** Max addresses per /onchain/networks/{network}/tokens/multi call. */
+export const MULTI_CHUNK = IS_DEMO ? 30 : 50;
 
 export class CgError extends Error {
   constructor(
@@ -16,8 +25,8 @@ export class CgError extends Error {
   }
 }
 
-// Analyst plan allows 500 calls/min; stay well under it (~8/s).
-const spacer = makeSpacer(125);
+// Demo: ~30 calls/min. Analyst: 500 calls/min (we use ~8/s).
+const spacer = makeSpacer(IS_DEMO ? 2100 : 125);
 
 export function cgUrl(path: string, params?: Record<string, string | number | boolean | undefined>): string {
   const u = new URL(CG_BASE + path);
@@ -42,7 +51,7 @@ export async function cg<T = any>(
     for (let attempt = 0; attempt < 3; attempt++) {
       await spacer();
       const res = await fetch(url, {
-        headers: { accept: "application/json", "x-cg-pro-api-key": key },
+        headers: { accept: "application/json", [CG_KEY_HEADER]: key },
         next: { revalidate: ttlSeconds },
       } as RequestInit);
       if (res.status === 429) {

@@ -9,7 +9,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "backtest": "tsx scripts/backtest.ts"
+    "backtest": "tsx scripts/backtest.ts",
+    "rwa-index": "tsx scripts/build-rwa-index.ts"
   },
   "dependencies": {
     "@solana/wallet-adapter-base": "^0.9.27",

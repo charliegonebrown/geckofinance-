@@ -13,6 +13,11 @@
  * 4. Forward 30/90-day returns; tokens that stop trading or lose 95%+ count as -100% (died).
  * 5. Bucket by score and write data/backtest.json.
  *
+ * Free Demo key (COINGECKO_PLAN=demo, the default): megafilter is Pro-only, so the universe is
+ * today's top Solana pools (/onchain/networks/solana/pools, several sort orders). Those tokens all
+ * survived until today, so the death rate is understated; the output says so. Calls are spaced
+ * for ~30/min, so a run takes roughly 10-15 minutes.
+ *
  * Responses are cached in scripts/.cache so the script can be re-run or resumed cheaply.
  */
 import { createHash } from "node:crypto";
@@ -24,10 +29,15 @@ import { aliveAt, bucketStats, forwardOutcome, pointInTimeScore, sortCandles, sp
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CACHE = join(HERE, ".cache");
 const OUT = join(HERE, "..", "data", "backtest.json");
-const BASE = process.env.COINGECKO_BASE_URL || "https://pro-api.coingecko.com/api/v3";
+const PLAN = (process.env.COINGECKO_PLAN || "demo").toLowerCase() === "pro" ? "pro" : "demo";
+const DEMO = PLAN === "demo";
+const BASE = process.env.COINGECKO_BASE_URL || (DEMO ? "https://api.coingecko.com/api/v3" : "https://pro-api.coingecko.com/api/v3");
+const KEY_HEADER = DEMO ? "x-cg-demo-api-key" : "x-cg-pro-api-key";
+const SPACING_MS = DEMO ? 2100 : 140;
+const MULTI = DEMO ? 30 : 50;
 const KEY = process.env.COINGECKO_API_KEY;
 if (!KEY) {
-  console.error("Set COINGECKO_API_KEY (Analyst plan or above).");
+  console.error("Set COINGECKO_API_KEY (free Demo key works; set COINGECKO_PLAN=pro for an Analyst+ key).");
   process.exit(1);
 }
 
@@ -35,7 +45,7 @@ const arg = (name: string, def: number) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? Number(process.argv[i + 1]) : def;
 };
-const PAGES_PER_BAND = arg("pages", 5); // 20 pools per page
+const PAGES_PER_BAND = arg("pages", DEMO ? 10 : 5); // 20 pools per page
 const DAY = 86_400;
 const NOW = Math.floor(Date.now() / 1000);
 
@@ -49,11 +59,11 @@ async function get(path: string, params: Record<string, string | number | undefi
   const file = join(CACHE, createHash("sha1").update(u.toString()).digest("hex") + ".json");
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
   for (let attempt = 0; attempt < 5; attempt++) {
-    const wait = Math.max(0, last + 140 - Date.now()); // ~7 req/s, under the 500/min Analyst limit
+    const wait = Math.max(0, last + SPACING_MS - Date.now()); // Demo ~28/min, Pro ~7/s
     if (wait) await new Promise((r) => setTimeout(r, wait));
     last = Date.now();
     calls++;
-    const res = await fetch(u, { headers: { accept: "application/json", "x-cg-pro-api-key": KEY! } });
+    const res = await fetch(u, { headers: { accept: "application/json", [KEY_HEADER]: KEY! } });
     if (res.status === 429 || res.status >= 500) {
       await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
       continue;
@@ -67,7 +77,45 @@ async function get(path: string, params: Record<string, string | number | undefi
 
 type PoolInfo = { pool: string; token: string; symbol: string; createdAt: number; reserveNow: number | null };
 
+function addPools(r: any, seen: Map<string, PoolInfo>) {
+  const data: any[] = r?.data ?? [];
+  const tokens = new Map<string, any>((r?.included ?? []).map((t: any) => [t.id, t]));
+  for (const p of data) {
+    const baseId = p.relationships?.base_token?.data?.id as string | undefined;
+    const tok = baseId ? tokens.get(baseId) : undefined;
+    const tokenAddr: string = tok?.attributes?.address ?? (baseId ? baseId.replace(/^solana_/, "") : "");
+    if (!tokenAddr || seen.has(tokenAddr)) continue;
+    const createdAt = Date.parse(p.attributes?.pool_created_at ?? "") / 1000;
+    if (!Number.isFinite(createdAt)) continue;
+    seen.set(tokenAddr, {
+      pool: p.attributes.address,
+      token: tokenAddr,
+      symbol: tok?.attributes?.symbol ?? "?",
+      createdAt,
+      reserveNow: p.attributes?.reserve_in_usd != null ? Number(p.attributes.reserve_in_usd) : null,
+    });
+  }
+  return data.length;
+}
+
+/** Demo-plan universe: today's top Solana pools under several sort orders (survivors only). */
+async function universeDemo(): Promise<PoolInfo[]> {
+  const seen = new Map<string, PoolInfo>();
+  for (const sort of ["h24_tx_count_desc", "h24_volume_usd_desc"]) {
+    for (let page = 1; page <= PAGES_PER_BAND; page++) {
+      const r = await get("/onchain/networks/solana/pools", { include: "base_token", sort, page });
+      const n = addPools(r, seen);
+      process.stdout.write(`\rUniverse: ${seen.size} tokens (${sort}, page ${page})   `);
+      if (n < 20) break;
+    }
+  }
+  console.log();
+  // keep tokens old enough to exist at the first backtest date or soon after
+  return [...seen.values()].filter((p) => p.createdAt < NOW - 30 * DAY);
+}
+
 async function universe(): Promise<PoolInfo[]> {
+  if (DEMO) return universeDemo();
   // pool age bands in days at the time the script runs
   const bands: [number, number][] = [
     [14, 45],
@@ -119,6 +167,7 @@ async function candles(pool: string, fromSec: number): Promise<Candle[]> {
   let before: number | undefined = undefined;
   for (let i = 0; i < 5; i++) {
     const r = await get(`/onchain/networks/solana/pools/${pool}/ohlcv/day`, { aggregate: 1, limit: 180, currency: "usd", before_timestamp: before });
+    if (DEMO && i > 0 && !r) break; // older history may not be available on the Demo plan
     const list: Candle[] = (r?.data?.attributes?.ohlcv_list ?? []).map((c: number[]) => c.map(Number) as Candle);
     if (!list.length) break;
     out.push(...list);
@@ -132,14 +181,14 @@ async function candles(pool: string, fromSec: number): Promise<Candle[]> {
 
 async function supplies(tokens: string[]): Promise<Map<string, number | null>> {
   const m = new Map<string, number | null>();
-  for (let i = 0; i < tokens.length; i += 50) {
-    const chunk = tokens.slice(i, i + 50);
+  for (let i = 0; i < tokens.length; i += MULTI) {
+    const chunk = tokens.slice(i, i + MULTI);
     const r = await get(`/onchain/networks/solana/tokens/multi/${chunk.join(",")}`, { include_inactive_source: "true" });
     for (const t of r?.data ?? []) {
       const s = Number(t.attributes?.normalized_total_supply);
       m.set(t.attributes?.address, Number.isFinite(s) && s > 0 ? s : null);
     }
-    process.stdout.write(`\rSupplies: ${Math.min(i + 50, tokens.length)}/${tokens.length}   `);
+    process.stdout.write(`\rSupplies: ${Math.min(i + MULTI, tokens.length)}/${tokens.length}   `);
   }
   console.log();
   return m;
@@ -182,6 +231,7 @@ async function main() {
   );
   const result = {
     status: "ok",
+    plan: PLAN,
     generatedAt: new Date().toISOString(),
     method:
       "Every 14 days over the last ~6 months, each Solana token that was trading at that date was scored using only data available then. Forward returns use the daily close 30 and 90 days later; a token that stopped trading for 14+ days or lost 95%+ is counted as died (-100%).",
@@ -197,7 +247,14 @@ async function main() {
       tokens: new Set(obs.map((o) => o.token)).size,
       deadAtEnd,
       notes: [
-        `Sampled with /onchain/pools/megafilter across pool-age bands (${PAGES_PER_BAND} pages of 20 per band), sorted newest-first within each band, with no liquidity or volume filter.`,
+        ...(DEMO
+          ? [
+              "Free Demo API key: the Pro-only megafilter endpoint wasn't available, so the universe is today's most-traded Solana pools. Every token in it survived to today, so the 'died' rate is understated and returns are flattered (survivorship bias). Re-run with COINGECKO_PLAN=pro for the less-biased sample.",
+            ]
+          : []),
+        DEMO
+          ? `Sampled from /onchain/networks/solana/pools (${PAGES_PER_BAND} pages of 20 per sort order, by 24h transactions and by 24h volume).`
+          : `Sampled with /onchain/pools/megafilter across pool-age bands (${PAGES_PER_BAND} pages of 20 per band), sorted newest-first within each band, with no liquidity or volume filter.`,
         "FDV uses today's total supply (point-in-time supply is not available); for most SPL tokens supply is fixed, but burns/mints add small look-ahead error.",
         "The same token appears at several dates, so observations are not independent; treat bucket differences as indicative.",
         "Pools that CoinGecko no longer indexes at all cannot be sampled, so some survivorship bias remains.",

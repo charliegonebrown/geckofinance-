@@ -31,27 +31,32 @@ Grades are colour-coded green / amber / red.
 git clone https://github.com/charliegonebrown/geckofinance-.git
 cd geckofinance-
 npm install
-cp .env.example .env.local     # then put your CoinGecko Pro key in it
+cp .env.example .env.local     # then put your CoinGecko key in it (free Demo key works)
+npm run rwa-index              # one-time: builds data/rwa-index.json (tokenized-stock list), ~10 min on a Demo key
 npm run dev                    # http://localhost:3000
 ```
+
+The repo ships a committed `data/rwa-index.json` once it has been built, so judges can skip `npm run rwa-index`.
 
 Environment variables (server-side only; nothing is exposed to the browser):
 
 | Variable | Required | Notes |
 | --- | --- | --- |
-| `COINGECKO_API_KEY` | yes | Pro key, **Analyst plan or above** (megafilter, top holders and tokens/multi need it). Sent as the `x-cg-pro-api-key` header. |
-| `SOLANA_RPC_URL` | no | Defaults to the public mainnet RPC (rate-limited). A Helius/QuickNode URL is better for the wallet view. |
+| `COINGECKO_API_KEY` | yes | Free **Demo** key or an Analyst+ **Pro** key. |
+| `COINGECKO_PLAN` | no | `demo` (default): `api.coingecko.com`, `x-cg-demo-api-key` header, calls spaced for ~30/min. `pro`: `pro-api.coingecko.com`, `x-cg-pro-api-key`, adds top holders and the megafilter backtest universe. |
+| `SOLANA_RPC_URL` | no | Defaults to the public mainnet RPC (rate-limited). A free Helius key (`https://mainnet.helius-rpc.com/?api-key=…`) is better for the wallet view. |
 | `SEC_USER_AGENT` | no | Defaults to `TokenGrade odusanyaseyi73@gmail.com`, as SEC requires. |
 
 Other commands:
 
 ```bash
-npm test             # 19 unit + integration tests (mocked APIs, no key needed)
-npm run backtest     # regenerates data/backtest.json (needs COINGECKO_API_KEY, ~2–3k calls, ~5–8 min)
+npm test             # 21 unit + integration tests, Pro and Demo plans (mocked APIs, no key needed)
+npm run rwa-index    # rebuilds data/rwa-index.json
+npm run backtest     # regenerates data/backtest.json (Demo key: ~10–15 min; Pro: ~2–3k calls, ~5–8 min)
 npm run build        # production build
 ```
 
-**Deploy to Vercel:** import the repo, add `COINGECKO_API_KEY` (and optionally `SOLANA_RPC_URL`) in Project → Settings → Environment Variables, deploy. API routes set `maxDuration = 60`.
+**Deploy to Vercel:** import the repo, add `COINGECKO_API_KEY`, `COINGECKO_PLAN` (and optionally `SOLANA_RPC_URL`) in Project → Settings → Environment Variables, deploy. API routes set `maxDuration = 60`.
 
 ## How the CoinGecko API is used
 
@@ -61,14 +66,17 @@ All calls go through server-side API routes (`src/app/api/*`) via `src/lib/coing
 | --- | --- |
 | `GET /onchain/networks/solana/tokens/{address}?include=top_pools` | Price, FDV, market cap, total pool reserves (liquidity), 24h volume, CoinGecko coin id, top pools with `pool_created_at` |
 | `GET /onchain/networks/solana/tokens/{address}/info` | Holder distribution (`holders.distribution_percentage.top_10`), holder count, mint/freeze authority, GT score |
-| `GET /onchain/networks/solana/tokens/{address}/top_holders?holders=10` | Fallback for top-10 holder share when `/info` has no distribution |
+| `GET /onchain/networks/solana/tokens/{address}/top_holders?holders=10` | Fallback for top-10 holder share when `/info` has no distribution (Pro plan only) |
 | `GET /onchain/networks/solana/tokens/{address}/pools` | Earliest `pool_created_at` (token age) |
 | `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` | All-time-high fallback for unlisted tokens; daily price/volume history for the backtest (paged with `before_timestamp`, 6-month windows) |
 | `GET /onchain/networks/solana/tokens/multi/{addresses}` | Batch prices/liquidity for wallet holdings and tokenized stocks (50 per call); token supply for the backtest |
-| `GET /onchain/pools/megafilter` | Backtest universe: Solana pools sampled by pool age, with no liquidity filter so dead pools are included |
+| `GET /onchain/pools/megafilter` | Backtest universe on Pro: Solana pools sampled by pool age, with no liquidity filter so dead pools are included |
+| `GET /onchain/networks/solana/pools` | Backtest universe on the free Demo plan (today's top pools by transactions and volume; survivorship-biased, labelled as such) |
 | `GET /coins/{id}` | `market_data.ath`, `ath_change_percentage`, `market_cap` for listed tokens |
 | `GET /rwas/markets?asset_type=stock` | List of tokenized stocks (the underlying stock, ticker, image) |
 | `GET /rwas/{id}?tokens=true` | Each tokenized stock’s tokens with `platforms.solana` mint and `issuer_details` |
+
+**Free Demo key vs Pro.** Everything works on a free Demo key, with these differences: requests are spaced for ~30/min; the wallet view grades the 4 largest crypto and 3 largest stock holdings per load (tap any other row to grade it); the tokenized-stock list comes from the `data/rwa-index.json` snapshot built by `npm run rwa-index`; the top-holders fallback is skipped; and the backtest universe is today's top pools instead of megafilter, so it understates deaths (the results page says so).
 
 **Data that isn’t available, and what we did instead (no faked data):**
 

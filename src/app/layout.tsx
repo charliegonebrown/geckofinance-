@@ -3,6 +3,7 @@ import "./globals.css";
 import { Header, Footer } from "@/components/Header";
 import { GeckoIntro } from "@/components/GeckoIntro";
 import { WalletProviders } from "@/components/WalletProviders";
+import { ServiceWorker } from "@/components/ServiceWorker";
 
 // Fonts load in the browser (not via next/font) so the build never depends on fetching Google Fonts.
 const FONTS_URL =
@@ -12,7 +13,8 @@ export const metadata: Metadata = {
   title: "GeckoFinance: honest grades for Solana tokens & tokenized stocks",
   description:
     "Connect a Solana wallet and get a quality and risk grade for every crypto token and tokenized stock you hold, with backtest evidence. Research tool, not financial advice.",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "GeckoFinance", statusBarStyle: "black-translucent" },
 };
 
 export const viewport = { themeColor: "#0a0b08" };
@@ -27,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="stylesheet" href={FONTS_URL} />
       </head>
       <body className="antialiased overflow-x-hidden">
+        <ServiceWorker />
         <WalletProviders>
           <GeckoIntro />
           <Header />

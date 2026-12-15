@@ -11,7 +11,8 @@ export async function GET() {
     const list = await solanaTokenizedStocks();
     const markets = await tokenMarkets(
       list.map((t) => t.mint),
-      !IS_DEMO, // holder counts cost one call per token: Pro only in the list (always shown on the detail page)
+      !IS_DEMO,
+      new Map(list.map((t) => [t.mint, t.tokenId])), // holder counts cost one call per token: Pro only in the list (always shown on the detail page)
     );
     const rows = list
       .map((t) => {

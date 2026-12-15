@@ -99,7 +99,12 @@ export type TokenMarket = {
 };
 
 /** On-chain market data for many Solana mints (50 per call) plus holder counts. */
-export async function tokenMarkets(mints: string[], withHolders: boolean): Promise<Map<string, TokenMarket>> {
+/**
+ * Prices for tokenized-stock mints. First the on-chain endpoint (price + pool liquidity); for any
+ * mint it has no price for (e.g. no indexed Solana pool), falls back to CoinGecko's coin price for
+ * the token (/simple/price with the token's CoinGecko id from the RWA endpoint).
+ */
+export async function tokenMarkets(mints: string[], withHolders: boolean, coinIds?: Map<string, string>): Promise<Map<string, TokenMarket>> {
   const out = new Map<string, TokenMarket>();
   const chunks: string[][] = [];
   for (let i = 0; i < mints.length; i += MULTI_CHUNK) chunks.push(mints.slice(i, i + MULTI_CHUNK));
@@ -116,6 +121,23 @@ export async function tokenMarkets(mints: string[], withHolders: boolean): Promi
       });
     }
   });
+  const missing = mints.filter((m) => out.get(m)?.priceUsd == null && coinIds?.get(m));
+  for (let i = 0; i < missing.length; i += 100) {
+    const chunk = missing.slice(i, i + 100);
+    const ids = [...new Set(chunk.map((m) => coinIds!.get(m)!))];
+    const r = await cgMaybe<Record<string, { usd?: number; usd_24h_vol?: number }>>(
+      "/simple/price",
+      { ids: ids.join(","), vs_currencies: "usd", include_24hr_vol: true },
+      300,
+    );
+    for (const m of chunk) {
+      const p = r?.[coinIds!.get(m)!];
+      if (p?.usd == null) continue;
+      const cur = out.get(m);
+      const entry = { priceUsd: p.usd, liquidityUsd: cur?.liquidityUsd ?? null, volume24hUsd: cur?.volume24hUsd ?? num(p.usd_24h_vol), holders: null, priceSource: "GET /simple/price (coin price, all markets)" };
+      out.set(m, entry);
+    }
+  }
   if (withHolders) {
     await mapLimit(mints, 6, async (m) => {
       const info = await cgMaybe<any>(`/onchain/networks/${SOLANA}/tokens/${m}/info`, undefined, 3600);

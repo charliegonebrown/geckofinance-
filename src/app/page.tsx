@@ -15,6 +15,11 @@ const FEATURES = [
     href: "/stocks",
   },
   {
+    title: "Research any company",
+    body: "Look up any US-listed company, or type in a company’s numbers yourself, and set your own assumptions for what a share is worth.",
+    href: "/research",
+  },
+  {
     title: "Backtest proof",
     body: "How did tokens with similar scores do 30 and 90 days later, dead tokens included? If the score doesn’t predict anything, we say so.",
     href: "/backtest",
@@ -76,7 +81,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-4 md:grid-cols-2">
         {FEATURES.map((f, i) => (
           <Link key={f.title} href={f.href} className="card p-6 hover:border-lime-300/60 transition group" style={{ animationDelay: `${i * 80}ms` }}>
             <div className="font-display text-lg font-bold group-hover:text-lime-300 transition">{f.title}</div>

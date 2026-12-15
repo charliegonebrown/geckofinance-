@@ -3,7 +3,8 @@ import { cached } from "./cache";
 import { companyFacts, companyFactsUrl, lookupCik } from "./sec";
 import { extractFinancials, evaluateRules, intrinsicValue, type IntrinsicValue, type Rule, type StockFinancials } from "./secRules";
 import { companyProfile, shortIssuer, type CompanyProfile } from "./companyProfile";
-import { extractBuffett, evaluateBuffett, latestBalance, type BuffettInputs } from "./buffett";
+import { evaluateBuffett, latestBalance } from "./buffett";
+import { financialsForCik, type FinResult } from "./research";
 import { sharePrices, toPriceLookup } from "./prices";
 import { tokenMarkets, rwaByMint, type RwaToken } from "./rwa";
 import { exitChecks, premiumPct, type ExitCheck } from "./slippage";
@@ -49,16 +50,6 @@ export type StockGrade = {
   fetchedAt: string;
 };
 
-type FinResult = { fin: StockFinancials | null; ifrs: boolean; buffett: BuffettInputs | null };
-
-async function financialsForCik(cik: number): Promise<FinResult> {
-  return cached(`fin:${cik}`, 24 * 3600_000, async () => {
-    const cf = await companyFacts(cik);
-    if (!cf) return { fin: null, ifrs: false, buffett: null };
-    return { fin: extractFinancials(cf), ifrs: !!cf?.facts?.["ifrs-full"], buffett: extractBuffett(cf) };
-  });
-}
-
 export function stockColor(passed: number, available: number): GradeColor {
   if (available === 0) return "gray";
   if (passed >= 5) return "green";
@@ -73,7 +64,7 @@ export async function gradeStockToken(mint: string, rwaHint?: RwaToken): Promise
 
   const [entry, markets, prices] = await Promise.all([
     lookupCik(rwa.ticker).catch(() => null),
-    tokenMarkets([mint], true),
+    tokenMarkets([mint], true, new Map([[mint, rwa.tokenId]])),
     sharePrices(rwa.ticker).catch(() => null),
   ]);
   const m = markets.get(mint) ?? { priceUsd: null, liquidityUsd: null, volume24hUsd: null, holders: null, priceSource: "" };
@@ -120,7 +111,9 @@ export async function gradeStockToken(mint: string, rwaHint?: RwaToken): Promise
   const sources: Source[] = [
     { label: "Tokenized stock list", endpoint: "GET /rwas/markets?asset_type=stock", field: "[].id, symbol", value: rwa.rwaId },
     { label: "Token mint + issuer", endpoint: `GET /rwas/${rwa.rwaId}?tokens=true`, field: "tokens[].platforms.solana, tokens[].issuer_details", value: `${rwa.mint.slice(0, 6)}…, ${rwa.issuerName ?? "n/a"}` },
-    { label: "Token price", endpoint: `GET /onchain/networks/solana/tokens/multi/{mints}`, field: "data[].attributes.price_usd", value: usd(m.priceUsd) },
+    m.priceSource.startsWith("GET /simple/price")
+      ? { label: "Token price (no Solana pool price, so CoinGecko coin price)", endpoint: `GET /simple/price?ids=${rwa.tokenId}`, field: `${rwa.tokenId}.usd`, value: usd(m.priceUsd) }
+      : { label: "Token price", endpoint: `GET /onchain/networks/solana/tokens/multi/{mints}`, field: "data[].attributes.price_usd", value: usd(m.priceUsd) },
     { label: "Pool liquidity", endpoint: `GET /onchain/networks/solana/tokens/multi/{mints}`, field: "data[].attributes.total_reserve_in_usd", value: usd(m.liquidityUsd) },
     { label: "24h volume", endpoint: `GET /onchain/networks/solana/tokens/multi/{mints}`, field: "data[].attributes.volume_usd.h24", value: usd(m.volume24hUsd) },
     { label: "Holders", endpoint: `GET /onchain/networks/solana/tokens/${mint}/info`, field: "data.attributes.holders.count", value: m.holders != null ? String(m.holders) : "n/a" },

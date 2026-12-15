@@ -63,6 +63,10 @@ export function installMock(plan: "pro" | "demo" = "pro") {
       }
       if (p === `/onchain/networks/solana/tokens/${NEW_IPO_MINT}/info`) return respond({ data: { attributes: { holders: { count: 99 } } } });
       if (p === `/onchain/networks/solana/tokens/${STOCK_MINT}/info`) return respond({ data: { attributes: { holders: { count: 4321 } } } });
+      if (p === "/simple/price") {
+        const ids = (u.searchParams.get("ids") ?? "").split(",");
+        return respond(Object.fromEntries(ids.filter((id) => id === "microsoft-xstock").map((id) => [id, { usd: 487.5, usd_24h_vol: 12345 }])));
+      }
       if (p === "/rwas/markets") {
         assert.equal(u.searchParams.get("asset_type"), "stock");
         return respond([

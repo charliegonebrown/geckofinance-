@@ -3,6 +3,7 @@
  * and evaluate the six company-quality rules. No network access here.
  */
 import { STOCK_RULES, DCF } from "./config";
+import { dcf } from "./dcf";
 
 export type Fact = {
   start?: string;
@@ -444,21 +445,23 @@ export function intrinsicValue(
   base.inputs.growth = g;
   base.inputs.growthSource = src;
 
-  let cf = fcfStart;
-  let pvSum = 0;
-  const projection: IntrinsicValue["projection"] = [];
-  for (let y = 1; y <= D.years; y++) {
-    const rate = y <= D.highGrowthYears ? g : g + ((D.terminalGrowth - g) * (y - D.highGrowthYears)) / (D.years - D.highGrowthYears);
-    cf *= 1 + rate;
-    const pv = cf / Math.pow(1 + D.discountRate, y);
-    pvSum += pv;
-    projection.push({ year: y, fcf: cf, pv });
-  }
-  const tv = (cf * (1 + D.terminalGrowth)) / (D.discountRate - D.terminalGrowth);
-  const tvPv = tv / Math.pow(1 + D.discountRate, D.years);
-  // Buffett-style: value of the business's cash flows, plus cash it holds, minus debt it owes
-  const perShare = (pvSum + tvPv + (balance?.cash ?? 0) - (balance?.totalDebt ?? 0)) / shares;
-  const buyBelow = perShare * (1 - D.marginOfSafety);
+  const r = dcf({
+    fcfStart,
+    growth: g,
+    highGrowthYears: D.highGrowthYears,
+    years: D.years,
+    discountRate: D.discountRate,
+    terminalGrowth: D.terminalGrowth,
+    shares,
+    cash: balance?.cash ?? 0,
+    debt: balance?.totalDebt ?? 0,
+    marginOfSafety: D.marginOfSafety,
+  });
+  if (!r.ok) return { ...base, reason: r.error };
+  const perShare = r.perShare!;
+  const buyBelow = r.buyBelow!;
+  const projection = r.projection.map((p) => ({ year: p.year, fcf: p.fcf, pv: p.pv }));
+  const tvPv = r.terminalPv;
   const verdict = price == null ? null : price <= buyBelow ? "below-buy" : price <= perShare ? "below-value" : "above-value";
   return {
     ...base,

@@ -5,6 +5,7 @@ import { WalletButton } from "./WalletButton";
 const NAV = [
   { href: "/wallet", label: "My wallet" },
   { href: "/stocks", label: "Tokenized stocks" },
+  { href: "/research", label: "Research" },
   { href: "/backtest", label: "Backtest" },
   { href: "/method", label: "How it works" },
 ];

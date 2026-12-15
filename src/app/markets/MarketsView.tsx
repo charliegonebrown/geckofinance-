@@ -23,6 +23,8 @@ export function MarketsView() {
   const [coins, setCoins] = useState<TopCoin[] | null>(null);
   const [fng, setFng] = useState<FearGreed | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     fetch("/api/markets")
@@ -30,7 +32,7 @@ export function MarketsView() {
         const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
         if (!r.ok) setError(j.error ?? `HTTP ${r.status}`);
         else {
-          setCoins((j.coins as TopCoin[]).slice(0, 10));
+          setCoins(j.coins as TopCoin[]);
           setFng(j.fearGreed);
         }
       })
@@ -57,8 +59,22 @@ export function MarketsView() {
         </div>
       )}
       {coins && (
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={`Search ${coins.length} coins: Bitcoin, HYPE, SOL…`}
+          className="w-full rounded-full border border-line bg-transparent px-5 py-3 text-sm outline-none placeholder:text-muted focus:border-lime-300"
+        />
+      )}
+      {coins && (() => {
+        const q = query.trim().toLowerCase();
+        const matches = q ? coins.filter((c) => c.name.toLowerCase().includes(q) || c.symbol.toLowerCase().includes(q)) : coins;
+        const shown = q || showAll ? matches : matches.slice(0, 20);
+        return (
+        <>
+        {shown.length === 0 && <p className="text-sm text-muted">No coin in this list matches “{query}”.</p>}
         <ul className="card divide-y divide-line/70 overflow-hidden">
-          {coins.map((c) => (
+          {shown.map((c) => (
             <li key={c.id}>
               <Link href={`/markets/${c.id}`} className="flex w-full items-center gap-3 p-4 text-left">
                 <CoinLogo src={c.image} symbol={c.symbol} />
@@ -75,7 +91,14 @@ export function MarketsView() {
             </li>
           ))}
         </ul>
-      )}
+        {!q && !showAll && matches.length > shown.length && (
+          <button onClick={() => setShowAll(true)} className="w-full rounded-full border border-line py-3 text-sm font-semibold hover:border-lime-300">
+            Show all {matches.length} coins
+          </button>
+        )}
+        </>
+        );
+      })()}
       <p className="text-[11px] text-muted">
         Prices, market caps, community votes and price history: CoinGecko. Market mood index: alternative.me. Headlines: CoinGecko News on paid plans, otherwise Cointelegraph and
         CoinDesk. Headline tone is a rough keyword guess, not a recommendation.

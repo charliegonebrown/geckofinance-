@@ -20,12 +20,23 @@ export type TopCoin = {
 const STABLES = new Set(["usdt", "usdc", "dai", "usde", "usds", "fdusd", "tusd", "pyusd", "usd1", "busd", "susde", "usdtb", "rlusd"]);
 const WRAPPED = /^(wrapped|staked|lido|bridged|wbtc|weth|steth|wsteth|cbbtc|weeth|jitosol|msol)/i;
 
-/** Top coins by market cap, skipping stablecoins and wrapped/staked copies (they just mirror another coin). */
+/** Coins always shown in Markets, even if they drop out of the top by market cap. */
+export const PINNED_COINS = ["bitcoin", "ethereum", "solana", "hyperliquid", "jupiter-exchange-solana"];
+
+/** Top coins by market cap, skipping stablecoins and wrapped/staked copies (they just mirror another coin). Pinned coins are always included. */
 export async function topCoins(n = 10): Promise<TopCoin[]> {
-  const r = await cg<any[]>("/coins/markets", { vs_currency: "usd", order: "market_cap_desc", per_page: 60, page: 1, price_change_percentage: "24h,7d", sparkline: true }, 300);
-  return (r ?? [])
+  const q = { vs_currency: "usd", price_change_percentage: "24h,7d", sparkline: true };
+  const r = (await cg<any[]>("/coins/markets", { ...q, order: "market_cap_desc", per_page: 100, page: 1 }, 300)) ?? [];
+  const top = r
     .filter((c) => !STABLES.has(String(c.symbol).toLowerCase()) && !WRAPPED.test(String(c.id)) && !WRAPPED.test(String(c.name)))
-    .slice(0, n)
+    .slice(0, n);
+  const missing = PINNED_COINS.filter((id) => !top.some((c) => c.id === id));
+  if (missing.length) {
+    const extra = (await cgMaybe<any[]>("/coins/markets", { ...q, ids: missing.join(",") }, 300)) ?? [];
+    top.push(...extra.filter((c) => missing.includes(c.id) && !top.some((t) => t.id === c.id)));
+  }
+  top.sort((a, b) => (num(a.market_cap_rank) ?? 1e9) - (num(b.market_cap_rank) ?? 1e9));
+  return top
     .map((c) => ({
       id: c.id,
       symbol: String(c.symbol).toUpperCase(),

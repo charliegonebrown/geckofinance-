@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.geckofinance_ruddy.twa",
+        "sha256_cert_fingerprints": ["91:85:E6:85:61:CC:60:45:18:30:CE:F0:E6:D6:4E:E7:FF:CC:F5:4D:71:CA:71:FA:48:48:27:B6:3D:55:5F:BA"]
+      }
+    }]

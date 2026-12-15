@@ -42,11 +42,27 @@ export function rwaSnapshot(): { generatedAt: string | null; tokens: RwaToken[] 
  * Live build: /rwas/markets (stocks) then /rwas/{id}?tokens=true for each one.
  * `limit` caps how many stocks get the per-stock call (largest market caps first).
  */
-export async function buildSolanaTokenizedStocks(limit?: number, onProgress?: (done: number, total: number) => void): Promise<RwaToken[]> {
+export async function buildSolanaTokenizedStocks(limit?: number, onProgress?: (done: number, total: number) => void, deadline?: number): Promise<RwaToken[]> {
+  return (await buildPartial(limit, onProgress, deadline)).tokens;
+}
+
+export type IndexBuild = { tokens: RwaToken[]; checked: number; total: number; complete: boolean };
+
+/**
+ * Builds the index, but stops starting new per-stock calls once `deadline` (epoch ms) passes, so an API
+ * request never runs into the serverless time limit. Every per-stock response is kept in Next's data
+ * cache for 6 hours, so the next request skips the finished ones and carries on where this one stopped.
+ */
+export async function buildPartial(limit?: number, onProgress?: (done: number, total: number) => void, deadline?: number): Promise<IndexBuild> {
   let rwas = await stockRwas(limit ? Math.ceil(limit / 250) : 6);
   if (limit) rwas = rwas.slice(0, limit);
   let done = 0;
+  let skipped = 0;
   const lists = await mapLimit(rwas, IS_DEMO ? 1 : 8, async (r: any) => {
+      if (deadline && Date.now() > deadline) {
+        skipped++;
+        return [] as RwaToken[];
+      }
       const d = await cgMaybe<any>(`/rwas/${r.id}`, { tokens: true }, 6 * 3600);
       const toks: any[] = d?.tokens ?? [];
       const out: RwaToken[] = [];
@@ -70,19 +86,33 @@ export async function buildSolanaTokenizedStocks(limit?: number, onProgress?: (d
     onProgress?.(++done, rwas.length);
     return out;
   });
-  return lists.flat();
+  return { tokens: lists.flat(), checked: rwas.length - skipped, total: rwas.length, complete: skipped === 0 };
 }
 
 /**
  * Every tokenized stock token with a Solana mint. Uses the committed snapshot when it exists,
  * otherwise builds live (all stocks on Pro, the largest ${DEMO_LIVE_LIMIT} on Demo). Cached 6 hours.
  */
-export async function solanaTokenizedStocks(): Promise<RwaToken[]> {
-  return cached("rwa:solana", 6 * 3600_000, async () => {
-    const snap = rwaSnapshot();
-    if (snap.tokens.length) return snap.tokens;
-    return buildSolanaTokenizedStocks(IS_DEMO ? DEMO_LIVE_LIMIT : undefined);
-  });
+/** Used inside other requests (wallet, single grade), so it gets a smaller time budget. */
+export async function solanaTokenizedStocks(budgetMs = 20_000): Promise<RwaToken[]> {
+  return (await tokenizedStockIndex(budgetMs)).tokens;
+}
+
+let lastFull: { at: number; build: IndexBuild } | null = null;
+let running: Promise<IndexBuild> | null = null;
+
+/**
+ * The index with its build status. Uses the committed snapshot when present; otherwise builds live within
+ * a ~40 s budget per request. A complete build is reused for 6 hours.
+ */
+export async function tokenizedStockIndex(budgetMs = 40_000): Promise<IndexBuild & { source: "snapshot" | "live" }> {
+  const snap = rwaSnapshot();
+  if (snap.tokens.length) return { tokens: snap.tokens, checked: snap.tokens.length, total: snap.tokens.length, complete: true, source: "snapshot" };
+  if (lastFull && Date.now() - lastFull.at < 6 * 3600_000) return { ...lastFull.build, source: "live" };
+  running ??= buildPartial(IS_DEMO ? DEMO_LIVE_LIMIT : undefined, undefined, Date.now() + budgetMs).finally(() => (running = null));
+  const b = await running;
+  if (b.complete) lastFull = { at: Date.now(), build: b };
+  return { ...b, source: "live" };
 }
 
 export async function rwaByMint(): Promise<Map<string, RwaToken>> {

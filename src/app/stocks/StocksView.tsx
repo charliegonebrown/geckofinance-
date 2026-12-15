@@ -24,14 +24,34 @@ export function StocksView() {
   const [q, setQ] = useState("");
   const [issuer, setIssuer] = useState("all");
 
+  const [progress, setProgress] = useState<{ checked: number; total: number } | null>(null);
+
   useEffect(() => {
-    fetch("/api/stocks")
-      .then(async (r) => {
-        const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-        if (!r.ok) setError(j.error ?? `HTTP ${r.status}`);
-        else setRows(j.rows);
-      })
-      .catch((e) => setError(String(e)));
+    let alive = true;
+    let tries = 0;
+    // The list is built in chunks on the server; keep asking until it's complete.
+    const load = () =>
+      fetch("/api/stocks", { cache: "no-store" })
+        .then(async (r) => {
+          const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+          if (!alive) return;
+          if (!r.ok) {
+            if ((r.status === 504 || r.status === 502) && tries++ < 6) return void setTimeout(load, 1500);
+            setError(r.status === 504 ? "The stock list is taking too long to build. Pull down to refresh in a minute." : j.error ?? `HTTP ${r.status}`);
+            return;
+          }
+          setError(null);
+          setRows(j.rows);
+          if (j.complete === false && tries++ < 20) {
+            setProgress({ checked: j.checked, total: j.total });
+            setTimeout(load, 1500);
+          } else setProgress(null);
+        })
+        .catch((e) => alive && setError(String(e)));
+    load();
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const issuers = useMemo(() => [...new Set((rows ?? []).map((r) => r.issuerName ?? "Unknown"))].sort(), [rows]);
@@ -68,6 +88,19 @@ export function StocksView() {
         </select>
       </div>
       {error && <ErrorBox message={error} />}
+      {progress && (
+        <div className="card p-4">
+          <div className="flex justify-between text-xs text-muted">
+            <span>Finding every tokenized stock on Solana…</span>
+            <span className="num">
+              {progress.checked} of {progress.total} checked
+            </span>
+          </div>
+          <div className="mt-2 h-1.5 rounded-full bg-moss-800 overflow-hidden">
+            <div className="h-full bg-lime-300 transition-all" style={{ width: `${Math.round((progress.checked / Math.max(1, progress.total)) * 100)}%` }} />
+          </div>
+        </div>
+      )}
       {!rows && !error && (
         <div className="space-y-2">
           <Skeleton className="h-12" />

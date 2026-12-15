@@ -65,3 +65,15 @@ test("token price falls back to CoinGecko's coin price when no Solana pool price
   assert.equal(m.get(mint)?.priceUsd, 487.5);
   assert.match(m.get(mint)!.priceSource, /simple\/price/);
 });
+
+test("stock index builds in time-limited chunks and reports progress", async () => {
+  const { buildPartial } = await import("../src/lib/rwa");
+  const partial = await buildPartial(undefined, undefined, Date.now() - 1); // deadline already passed
+  assert.equal(partial.complete, false);
+  assert.equal(partial.checked, 0);
+  assert.ok(partial.total >= 2);
+  const full = await buildPartial();
+  assert.equal(full.complete, true);
+  assert.equal(full.checked, full.total);
+  assert.ok(full.tokens.some((t) => t.ticker === "AAPL"));
+});

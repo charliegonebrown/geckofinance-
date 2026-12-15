@@ -1,4 +1,5 @@
-import { solanaTokenizedStocks, tokenMarkets, rwaSnapshot } from "@/lib/rwa";
+import { NextResponse } from "next/server";
+import { tokenizedStockIndex, tokenMarkets } from "@/lib/rwa";
 import { IS_DEMO } from "@/lib/coingecko";
 import { exitChecks } from "@/lib/slippage";
 import { errorResponse, json } from "@/lib/http";
@@ -8,11 +9,12 @@ export const maxDuration = 60;
 /** All tokenized stocks with a Solana mint, with on-chain price, liquidity, volume and holders. */
 export async function GET() {
   try {
-    const list = await solanaTokenizedStocks();
+    const idx = await tokenizedStockIndex(38_000);
+    const list = idx.tokens;
     const markets = await tokenMarkets(
       list.map((t) => t.mint),
-      !IS_DEMO,
-      new Map(list.map((t) => [t.mint, t.tokenId])), // holder counts cost one call per token: Pro only in the list (always shown on the detail page)
+      false, // holder counts cost one call per token, so they're shown on each stock's page instead
+      new Map(list.map((t) => [t.mint, t.tokenId])),
     );
     const rows = list
       .map((t) => {
@@ -27,8 +29,9 @@ export async function GET() {
         };
       })
       .sort((a, b) => (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0));
-    const snap = rwaSnapshot();
-    return json({ count: rows.length, rows, plan: IS_DEMO ? "demo" : "pro", indexFrom: snap.tokens.length ? `snapshot ${snap.generatedAt}` : "live", fetchedAt: new Date().toISOString() }, 600);
+    const body = { count: rows.length, rows, complete: idx.complete, checked: idx.checked, total: idx.total, plan: IS_DEMO ? "demo" : "pro", indexFrom: idx.source, fetchedAt: new Date().toISOString() };
+    // don't let the CDN cache a half-built list
+    return idx.complete ? json(body, 600) : NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return errorResponse(e);
   }

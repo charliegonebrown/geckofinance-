@@ -1,0 +1,4 @@
+{
+  "status": "not_run",
+  "message": "The backtest has not been run yet. Run `npm run backtest` with COINGECKO_API_KEY set to generate this file."
+}

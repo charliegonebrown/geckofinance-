@@ -1,0 +1,273 @@
+@import "tailwindcss";
+
+@theme {
+  /* Palette supplied for GeckoFinance */
+  --color-moss-950: #1a251a;
+  --color-moss-800: #334e2b;
+  --color-moss-600: #51773e;
+  --color-moss-500: #719032;
+  --color-lime-500: #8ba42f;
+  --color-lime-300: #99c35c;
+
+  /* Supporting neutrals and grade colours */
+  --color-ink: #0f170f;
+  --color-panel: #213021;
+  --color-line: #3a5233;
+  --color-cream: #eef4e4;
+  --color-muted: #a9b9a0;
+  --color-grade-green: #99c35c;
+  --color-grade-amber: #e3b23c;
+  --color-grade-red: #e0694f;
+
+  --font-display: var(--font-space), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-jb), ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body {
+  background: var(--color-moss-950);
+  color: var(--color-cream);
+}
+
+body {
+  font-family: var(--font-sans);
+  background-image:
+    radial-gradient(1200px 600px at 85% -10%, rgba(153, 195, 92, 0.12), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(113, 144, 50, 0.14), transparent 60%);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+
+::selection {
+  background: var(--color-lime-300);
+  color: var(--color-moss-950);
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.card {
+  background: color-mix(in oklab, var(--color-panel) 88%, transparent);
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+}
+
+/* ---------- Gecko intro ---------- */
+
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--color-moss-950);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  animation: intro-out 0.6s ease-in 4.4s forwards;
+}
+.intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(600px 300px at 50% 55%, rgba(153, 195, 92, 0.18), transparent 70%),
+    repeating-linear-gradient(90deg, transparent 0 79px, rgba(81, 119, 62, 0.12) 79px 80px);
+}
+@keyframes intro-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.gecko-track {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: 0;
+}
+.gecko-walker {
+  position: absolute;
+  left: 0;
+  top: -82px;
+  width: 300px;
+  animation: crawl 2.6s cubic-bezier(0.35, 0.1, 0.3, 1) forwards, settle 0.6s ease-out 2.6s forwards;
+}
+@keyframes crawl {
+  0% {
+    transform: translate(-340px, 30px) rotate(-6deg);
+  }
+  35% {
+    transform: translate(calc(30vw - 200px), -12px) rotate(5deg);
+  }
+  70% {
+    transform: translate(calc(45vw - 180px), 10px) rotate(-4deg);
+  }
+  100% {
+    transform: translate(calc(50vw - 150px), -100px) rotate(0deg);
+  }
+}
+@keyframes settle {
+  from {
+    transform: translate(calc(50vw - 150px), -100px) scale(1);
+  }
+  to {
+    transform: translate(calc(50vw - 150px), -118px) scale(0.85);
+  }
+}
+
+.gecko-body {
+  transform-origin: 110px 60px;
+  animation: wiggle 0.36s ease-in-out 7 alternate;
+}
+@keyframes wiggle {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+.gecko-tail {
+  transform-origin: 82px 60px;
+  animation: tail 0.36s ease-in-out 8 alternate;
+}
+@keyframes tail {
+  from {
+    transform: rotate(9deg);
+  }
+  to {
+    transform: rotate(-9deg);
+  }
+}
+.leg {
+  transform-box: view-box;
+  animation: step 0.36s ease-in-out 7 alternate;
+}
+.leg.b {
+  animation-name: step-b;
+}
+@keyframes step {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(18deg);
+  }
+}
+@keyframes step-b {
+  from {
+    transform: rotate(18deg);
+  }
+  to {
+    transform: rotate(-24deg);
+  }
+}
+.leg-fl {
+  transform-origin: 128px 52px;
+}
+.leg-fr {
+  transform-origin: 128px 68px;
+}
+.leg-bl {
+  transform-origin: 92px 52px;
+}
+.leg-br {
+  transform-origin: 92px 68px;
+}
+.gecko-eye {
+  animation: blink 0.25s ease-in-out 3.3s 1;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes blink {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+
+.wordmark {
+  position: relative;
+  margin-top: 170px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-size: clamp(2.6rem, 8vw, 5.5rem);
+  line-height: 1;
+  white-space: nowrap;
+}
+.wordmark span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(24px) scale(0.9);
+  filter: blur(6px);
+  animation: letter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1.2) forwards;
+}
+@keyframes letter {
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+.tagline {
+  opacity: 0;
+  animation: fade-up 0.6s ease-out 3.6s forwards;
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* small looping crawl used in the header logo on hover */
+.logo-gecko:hover .gecko-body {
+  animation: wiggle 0.3s ease-in-out infinite alternate;
+}
+
+.fade-in {
+  animation: fade-up 0.5s ease-out both;
+}
+
+.shimmer {
+  background: linear-gradient(90deg, rgba(81, 119, 62, 0.25), rgba(153, 195, 92, 0.25), rgba(81, 119, 62, 0.25));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+  }
+}
+
+/* Solana wallet button theming */
+.wallet-adapter-button-trigger {
+  background: var(--color-lime-300) !important;
+  color: var(--color-moss-950) !important;
+  border-radius: 999px !important;
+  font-family: var(--font-sans) !important;
+  height: 42px !important;
+  font-weight: 600 !important;
+}
+.wallet-adapter-modal-wrapper {
+  background: var(--color-panel) !important;
+  border: 1px solid var(--color-line);
+}

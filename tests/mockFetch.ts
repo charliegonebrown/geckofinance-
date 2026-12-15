@@ -1,0 +1,98 @@
+/** Mocked fetch for CoinGecko, SEC, Yahoo and Solana RPC, shaped like the documented responses. */
+import assert from "node:assert/strict";
+import { MINT, STOCK_MINT, tokenResponse, infoResponse, poolsResponse, coinResponse, makeCompanyFacts } from "./fixtures";
+
+export const calls: { url: string; headers: Record<string, string> }[] = [];
+export const state = { holdersAvailable: true };
+
+function respond(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+export function installMock() {
+  process.env.COINGECKO_API_KEY = "test-key";
+  process.env.SOLANA_RPC_URL = "https://rpc.test";
+  globalThis.fetch = (async (input: any, init?: any) => {
+    const url = typeof input === "string" ? input : input.toString();
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    calls.push({ url, headers });
+    const u = new URL(url);
+    const p = u.pathname.replace("/api/v3", "");
+
+    if (u.host === "rpc.test") {
+      const body = JSON.parse(init.body);
+      if (body.method === "getBalance") return respond({ jsonrpc: "2.0", id: 1, result: { value: 2_000_000_000 } });
+      const program = body.params[1].programId;
+      const accounts =
+        program === "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          ? [{ account: { data: { parsed: { info: { mint: MINT, tokenAmount: { uiAmountString: "1000", decimals: 6 } } } } } }]
+          : [{ account: { data: { parsed: { info: { mint: STOCK_MINT, tokenAmount: { uiAmountString: "3", decimals: 8 } } } } } }];
+      return respond({ jsonrpc: "2.0", id: 1, result: { value: accounts } });
+    }
+    if (u.host === "pro-api.coingecko.com") {
+      assert.equal(headers["x-cg-pro-api-key"], "test-key", "CoinGecko key must be sent as a header");
+      if (p === `/onchain/networks/solana/tokens/${MINT}`) return respond(tokenResponse());
+      if (p === `/onchain/networks/solana/tokens/${MINT}/info`) return respond(infoResponse(MINT, state.holdersAvailable));
+      if (p === `/onchain/networks/solana/tokens/${MINT}/pools`) return respond(poolsResponse());
+      if (p === `/onchain/networks/solana/tokens/${MINT}/top_holders`) return respond({ data: { attributes: { holders: [] } } });
+      if (p === `/coins/jupiter-exchange-solana`) return respond(coinResponse());
+      if (p.startsWith(`/onchain/networks/solana/tokens/multi/`)) {
+        const addrs = p.split("/").pop()!.split(",");
+        assert.ok(addrs.length <= 50, "multi endpoint takes at most 50 addresses");
+        return respond({
+          data: addrs
+            .filter((a) => a === MINT || a === STOCK_MINT || a === "So11111111111111111111111111111111111111112")
+            .map((a) => ({
+              attributes: {
+                address: a,
+                name: a === MINT ? "Jupiter" : a === STOCK_MINT ? "Apple xStock" : "Wrapped SOL",
+                symbol: a === MINT ? "JUP" : a === STOCK_MINT ? "AAPLx" : "SOL",
+                price_usd: a === MINT ? "0.5" : a === STOCK_MINT ? "201" : "150",
+                total_reserve_in_usd: a === STOCK_MINT ? "400000" : "50000000",
+                volume_usd: { h24: "123456" },
+              },
+            })),
+        });
+      }
+      if (p === `/onchain/networks/solana/tokens/${STOCK_MINT}/info`) return respond({ data: { attributes: { holders: { count: 4321 } } } });
+      if (p === "/rwas/markets") {
+        assert.equal(u.searchParams.get("asset_type"), "stock");
+        return respond([{ id: "apple", symbol: "aapl", name: "Apple", asset_type: "stock", image: "https://x/apple.png", tokenized_market_data: {} }]);
+      }
+      if (p === "/rwas/apple") {
+        assert.equal(u.searchParams.get("tokens"), "true");
+        return respond({
+          id: "apple",
+          symbol: "aapl",
+          name: "Apple",
+          asset_type: "stock",
+          tokens: [
+            { id: "apple-xstock", symbol: "aaplx", name: "Apple xStock", platforms: { solana: STOCK_MINT }, issuer_details: { id: "backed", name: "Backed Finance" } },
+            { id: "apple-eth", symbol: "aaplon", name: "Apple (ETH)", platforms: { ethereum: "0xabc" }, issuer_details: { id: "x", name: "X" } },
+          ],
+        });
+      }
+      // wSOL and anything else unknown in this fixture
+      if (p.includes("So11111111111111111111111111111111111111112")) return respond({ errors: [{ status: "404" }] }, 404);
+      return respond({ error: `unexpected ${p}` }, 500);
+    }
+    if (u.host === "www.sec.gov" && p === "/files/company_tickers.json") {
+      assert.match(headers["User-Agent"], /^TokenGrade .+@/, "SEC requests need a descriptive User-Agent");
+      return respond({ "0": { cik_str: 320193, ticker: "AAPL", title: "Apple Inc." } });
+    }
+    if (u.host === "data.sec.gov" && p === "/api/xbrl/companyfacts/CIK0000320193.json") {
+      assert.match(headers["User-Agent"], /^TokenGrade/);
+      return respond(makeCompanyFacts({ strong: true }));
+    }
+    if (u.host === "query1.finance.yahoo.com") {
+      const ts: number[] = [];
+      const close: number[] = [];
+      for (let y = 2015; y <= 2026; y++) for (let m = 0; m < 12; m++) {
+        ts.push(Date.UTC(y, m, 1) / 1000);
+        close.push(100 + (y - 2015) * 10);
+      }
+      return respond({ chart: { result: [{ meta: { regularMarketPrice: 200, regularMarketTime: 1765756800 }, timestamp: ts, indicators: { quote: [{ close }] } }] } });
+    }
+    return respond({ error: `unmocked ${url}` }, 500);
+  }) as typeof fetch;
+}

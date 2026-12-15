@@ -72,7 +72,7 @@ export function MarketsView() {
         const shown = q || showAll ? matches : matches.slice(0, 20);
         return (
         <>
-        {shown.length === 0 && <p className="text-sm text-muted">No coin in this list matches “{query}”.</p>}
+        {q && shown.length === 0 && <p className="text-sm text-muted">No coin in this list matches “{query}”.</p>}
         <ul className="card divide-y divide-line/70 overflow-hidden">
           {shown.map((c) => (
             <li key={c.id}>
@@ -108,8 +108,23 @@ export function MarketsView() {
   );
 }
 
+const MOOD_ZONES = [
+  { to: 25, label: "Extreme fear", color: "#E0694F" },
+  { to: 45, label: "Fear", color: "#E8913F" },
+  { to: 55, label: "Neutral", color: "#E3B23C" },
+  { to: 75, label: "Greed", color: "#A4C639" },
+  { to: 100, label: "Extreme greed", color: "#D4F53C" },
+];
+const moodColor = (v: number) => (MOOD_ZONES.find((z) => v <= z.to) ?? MOOD_ZONES[4]).color;
+
+/** Point on the half-circle gauge: v=0 is the far left, v=100 the far right. */
+function gaugePoint(v: number, r: number) {
+  const a = Math.PI * (1 - v / 100);
+  return { x: 100 + r * Math.cos(a), y: 100 - r * Math.sin(a) };
+}
+
 function FearGreedCard({ f }: { f: FearGreed }) {
-  const color = f.value >= 60 ? "#99C35C" : f.value >= 40 ? "#E3B23C" : "#E0694F";
+  const color = moodColor(f.value);
   const meaning =
     f.value >= 75
       ? "People are buying eagerly. Prices can be overheated, and sharp drops are more likely."
@@ -120,33 +135,109 @@ function FearGreedCard({ f }: { f: FearGreed }) {
           : f.value >= 25
             ? "People are nervous and selling. Prices are often weak."
             : "People are scared and dumping coins. Historically, some investors see this as a time to look for bargains.";
-  const pts = f.history.map((h, i) => `${(i / Math.max(1, f.history.length - 1)) * 100},${40 - (h.value / 100) * 40}`).join(" ");
+  const h = f.history;
+  const ago = (n: number) => (h.length > n ? h[h.length - 1 - n].value : null);
+  const compare = [
+    { label: "Yesterday", v: ago(1) },
+    { label: "Last week", v: ago(7) },
+    { label: "Last month", v: h.length > 2 ? h[0].value : null },
+  ];
+  const R = 80;
+  let from = 0;
+  const arcs = MOOD_ZONES.map((z) => {
+    const a = gaugePoint(from + 0.8, R);
+    const b = gaugePoint(z.to - 0.8, R);
+    from = z.to;
+    return { d: `M ${a.x} ${a.y} A ${R} ${R} 0 0 1 ${b.x} ${b.y}`, color: z.color };
+  });
+  const dot = gaugePoint(f.value, R);
+  
   return (
-    <div className="card p-5">
-      <div className="flex items-center gap-4">
-        <div className="relative h-20 w-20 shrink-0">
-          <svg viewBox="0 0 36 36" className="h-20 w-20 -rotate-90">
-            <circle cx="18" cy="18" r="15.5" fill="none" stroke="#334E2B" strokeWidth="4" />
-            <circle cx="18" cy="18" r="15.5" fill="none" stroke={color} strokeWidth="4" strokeDasharray={`${(f.value / 100) * 97.4} 97.4`} strokeLinecap="round" />
-          </svg>
-          <div className="absolute inset-0 grid place-items-center num text-xl font-bold">{f.value}</div>
-        </div>
-        <div className="min-w-0">
-          <div className="text-xs uppercase tracking-widest text-muted">Market mood today</div>
-          <div className="font-display text-2xl font-bold" style={{ color }}>
-            {f.label}
-          </div>
-          <p className="text-sm text-muted">{meaning}</p>
-        </div>
+    <div className="card relative overflow-hidden p-5">
+      <div
+        className="pointer-events-none absolute -top-24 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full opacity-25 blur-3xl"
+        style={{ background: color }}
+      />
+      <div className="relative flex items-center justify-between">
+        <div className="text-xs font-semibold uppercase tracking-widest text-muted">Market mood today</div>
+        <div className="text-[10px] text-muted">Fear &amp; Greed index</div>
       </div>
-      {f.history.length > 2 && (
-        <div className="mt-3">
-          <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-10 w-full">
-            <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-          </svg>
-          <div className="flex justify-between text-[10px] text-muted">
+
+      <div className="relative mx-auto mt-2 w-full max-w-[300px]">
+        <svg viewBox="0 0 200 112" className="w-full overflow-visible">
+          <defs>
+            <filter id="moodGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="3" />
+            </filter>
+          </defs>
+          {arcs.map((a, i) => (
+            <path key={i} d={a.d} fill="none" stroke={a.color} strokeOpacity={0.28} strokeWidth="14" strokeLinecap="butt" />
+          ))}
+          {arcs.map((a, i) =>
+            MOOD_ZONES[i].color === color ? (
+              <path key={`on${i}`} d={a.d} fill="none" stroke={a.color} strokeWidth="14" strokeLinecap="butt" />
+            ) : null
+          )}
+          <circle cx={dot.x} cy={dot.y} r="10" fill={color} filter="url(#moodGlow)" />
+          <circle cx={dot.x} cy={dot.y} r="7" fill="#0a0b08" stroke={color} strokeWidth="3.5" />
+          <text x="100" y="96" fontSize="44" fontWeight="800" fill="#F4F8E9" textAnchor="middle" style={{ fontFamily: "var(--font-display-face, Inter), Inter, sans-serif" }}>
+            {f.value}
+          </text>
+          <text x="20" y="111" fontSize="8" fill="#969e88" textAnchor="middle">0</text>
+          <text x="180" y="111" fontSize="8" fill="#969e88" textAnchor="middle">100</text>
+        </svg>
+      </div>
+
+      <div className="relative mt-3 text-center">
+        <div className="font-display text-2xl font-bold" style={{ color }}>
+          {f.label}
+        </div>
+        <p className="mx-auto mt-1 max-w-md text-sm text-muted">{meaning}</p>
+      </div>
+
+      <div className="relative mt-5 grid grid-cols-3 gap-2">
+        {compare.map((c) => (
+          <div key={c.label} className="rounded-2xl border border-line/70 bg-black/20 px-2 py-2.5 text-center">
+            <div className="text-[10px] uppercase tracking-wider text-muted">{c.label}</div>
+            {c.v == null ? (
+              <div className="mt-1 text-sm text-muted">n/a</div>
+            ) : (
+              <div className="mt-1 flex items-center justify-center gap-1.5">
+                <span className="h-2 w-2 rounded-full" style={{ background: moodColor(c.v) }} />
+                <span className="num text-lg font-bold">{c.v}</span>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {h.length > 2 && (
+        <div className="relative mt-5">
+          <div className="mb-2 flex items-baseline justify-between">
+            <span className="text-xs font-semibold text-cream/80">Last 30 days</span>
+            <span className="text-[10px] text-muted">0 = extreme fear · 100 = extreme greed</span>
+          </div>
+          <div className="relative h-20">
+            {[25, 50, 75].map((g) => (
+              <div key={g} className="absolute inset-x-0 border-t border-dashed border-line/60" style={{ bottom: `${g}%` }} />
+            ))}
+            <div className="absolute inset-0 flex items-end gap-[3px]">
+              {h.map((d, i) => (
+                <div
+                  key={d.date}
+                  title={`${d.date}: ${d.value}`}
+                  className="flex-1 rounded-t-sm"
+                  style={{
+                    height: `${Math.max(4, d.value)}%`,
+                    background: moodColor(d.value),
+                    opacity: i === h.length - 1 ? 1 : 0.55,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="mt-1 flex justify-between text-[10px] text-muted">
             <span>30 days ago</span>
-            <span>0 = extreme fear · 100 = extreme greed</span>
             <span>today</span>
           </div>
         </div>

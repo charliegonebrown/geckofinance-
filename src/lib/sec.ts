@@ -48,3 +48,8 @@ export function companyFactsUrl(cik: number) {
 export async function companyFacts(cik: number): Promise<any> {
   return secFetch(companyFactsUrl(cik));
 }
+
+/** Company metadata (name, SIC industry code, exchanges, website) from the submissions API. */
+export async function submissions(cik: number): Promise<any> {
+  return cached(`sec:sub:${cik}`, 24 * 3600_000, () => secFetch(`https://data.sec.gov/submissions/CIK${cik10(cik)}.json`));
+}

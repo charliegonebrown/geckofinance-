@@ -145,20 +145,45 @@ export function StockReport({ g }: { g: StockGrade }) {
     <div className="space-y-6 fade-in">
       <div className="card p-5 md:p-6 grid gap-6 md:grid-cols-[1fr_auto] items-center">
         <div className="space-y-4 min-w-0">
-          <TokenHeader
-            image={g.rwa.rwaImage}
-            name={g.rwa.tokenName || g.rwa.rwaName}
-            symbol={g.rwa.tokenSymbol}
-            mint={g.mint}
-            typeLabel={`Tokenized stock · ${g.rwa.ticker}${g.company.name ? ` · ${g.company.name}` : ""}`}
-          />
-          <div className="flex flex-wrap gap-2">
-            {g.flags.map((f) => (
-              <Pill key={f} color="amber">
-                ⚠ {f}
-              </Pill>
-            ))}
+          <div className="flex items-center gap-4 min-w-0">
+            {g.rwa.rwaImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={g.rwa.rwaImage} alt="" className="h-14 w-14 shrink-0 rounded-full border border-line bg-ink" />
+            ) : (
+              <div className="h-14 w-14 shrink-0 rounded-full border border-line bg-moss-800 grid place-items-center font-bold">{g.rwa.ticker.slice(0, 4)}</div>
+            )}
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl md:text-3xl font-bold leading-tight break-words">{g.displayName}</h1>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="num rounded-md bg-lime-300/15 px-1.5 py-0.5 font-semibold text-lime-300">{g.rwa.ticker}</span>
+                {g.profile?.sector && <span className="rounded-md border border-line px-1.5 py-0.5 text-muted">{g.profile.sector}</span>}
+                <span className="text-muted">Tokenized stock</span>
+              </div>
+            </div>
           </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+            <span>
+              Token <span className="num text-cream">{g.rwa.tokenSymbol}</span>
+              {g.issuerShort && (
+                <>
+                  {" "}
+                  by <span className="text-cream">{g.issuerShort}</span>
+                </>
+              )}
+            </span>
+            <button className="num hover:text-lime-300" onClick={() => navigator.clipboard?.writeText(g.mint).catch(() => {})} title="Copy mint address">
+              {short(g.mint)} ⧉
+            </button>
+          </div>
+          {g.flags.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {g.flags.map((f) => (
+                <Pill key={f} color="amber">
+                  ⚠ {f}
+                </Pill>
+              ))}
+            </div>
+          )}
         </div>
         <div className="flex gap-6 items-center">
           {g.rules.length ? (
@@ -216,6 +241,9 @@ export function StockReport({ g }: { g: StockGrade }) {
         </div>
       </div>
 
+      <CompanyOverview g={g} />
+      <IntrinsicCard g={g} />
+
       <div className="card p-6">
         <h2 className="font-display text-lg font-bold mb-1">Company quality rules</h2>
         <p className="text-xs text-muted mb-4">Full-year 10-K values from SEC EDGAR companyfacts. EPS is split-adjusted. Valuation is a soft signal.</p>
@@ -269,6 +297,124 @@ export function StockReport({ g }: { g: StockGrade }) {
       )}
       <SourcesPanel sources={g.sources} />
       <NotAdvice />
+    </div>
+  );
+}
+
+function CompanyOverview({ g }: { g: StockGrade }) {
+  const p = g.profile;
+  if (!p || (!p.summary && !p.industry)) return null;
+  return (
+    <div className="card p-5 md:p-6">
+      <h2 className="font-display text-lg font-bold mb-2">What {g.displayName} does</h2>
+      {p.summary ? (
+        <p className="text-sm leading-relaxed text-cream/90">{p.summary}</p>
+      ) : (
+        <p className="text-sm text-muted">No short description found.</p>
+      )}
+      <dl className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+        <div>
+          <dt className="text-xs text-muted">Sector</dt>
+          <dd>{p.sector ?? "n/a"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Industry (SEC)</dt>
+          <dd>{p.industry ?? "n/a"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Listed on</dt>
+          <dd>{p.exchanges.length ? p.exchanges.join(", ") : "n/a"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Company</dt>
+          <dd className="break-words">{g.company.name ?? "n/a"}</dd>
+        </div>
+      </dl>
+      {p.summarySource && (
+        <p className="mt-3 text-[11px] text-muted">
+          Description:{" "}
+          <a href={p.summarySource.url} target="_blank" rel="noreferrer" className="underline">
+            {p.summarySource.label}
+          </a>
+          . Sector from the SEC industry (SIC) code.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function IntrinsicCard({ g }: { g: StockGrade }) {
+  const iv = g.intrinsic;
+  if (!iv) return null;
+  const mos = Math.round(iv.inputs.marginOfSafety * 100);
+  const verdict = {
+    "below-buy": { text: `Below the buy-below price: trading with more than a ${mos}% margin of safety`, color: "text-grade-green" },
+    "below-value": { text: `Below intrinsic value, but inside the ${mos}% margin of safety`, color: "text-grade-amber" },
+    "above-value": { text: "Above intrinsic value: no margin of safety", color: "text-grade-red" },
+  } as const;
+  const v = iv.verdict ? verdict[iv.verdict] : null;
+  // position markers on a simple bar from 0 to max(price, intrinsic) * 1.15
+  const max = Math.max(iv.price ?? 0, iv.perShare ?? 0) * 1.15 || 1;
+  const pos = (x: number | null) => `${Math.min(100, Math.max(0, ((x ?? 0) / max) * 100))}%`;
+  return (
+    <div className="card p-5 md:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-lg font-bold">Intrinsic value &amp; margin of safety</h2>
+        <span className="rounded bg-moss-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted">info only · not in the 6/6 grade</span>
+      </div>
+      {!iv.available ? (
+        <p className="mt-2 text-sm text-muted">Not available: {iv.reason}</p>
+      ) : (
+        <>
+          <div className="mt-4 grid grid-cols-3 gap-3">
+            <div>
+              <div className="text-xs text-muted">Intrinsic value</div>
+              <div className="num text-xl md:text-2xl font-bold">{usd(iv.perShare)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted">Buy below ({mos}% MoS)</div>
+              <div className="num text-xl md:text-2xl font-bold text-lime-300">{usd(iv.buyBelow)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted">Share price</div>
+              <div className="num text-xl md:text-2xl font-bold">{usd(iv.price)}</div>
+            </div>
+          </div>
+          <div className="relative mt-5 h-3 rounded-full bg-moss-800">
+            <div className="absolute inset-y-0 left-0 rounded-full bg-grade-green/40" style={{ width: pos(iv.buyBelow) }} />
+            <div className="absolute inset-y-0 rounded-r-full bg-grade-amber/40" style={{ left: pos(iv.buyBelow), width: `calc(${pos(iv.perShare)} - ${pos(iv.buyBelow)})` }} />
+            {iv.price != null && <div className="absolute -top-1.5 h-6 w-1 rounded bg-cream" style={{ left: pos(iv.price) }} title="Share price" />}
+          </div>
+          <div className="mt-1.5 flex justify-between text-[10px] text-muted">
+            <span>green = buy zone</span>
+            <span>white mark = price</span>
+          </div>
+          {v && (
+            <p className={`mt-3 text-sm font-medium ${v.color}`}>
+              {v.text}
+              {iv.upsidePct != null && <span className="text-muted font-normal"> ({iv.upsidePct >= 0 ? "+" : ""}{iv.upsidePct.toFixed(0)}% to intrinsic value)</span>}
+            </p>
+          )}
+          <details className="mt-3 text-xs text-muted">
+            <summary className="cursor-pointer select-none">How this is calculated</summary>
+            <ul className="mt-2 list-disc pl-5 space-y-1">
+              <li>
+                Starting free cash flow: <span className="num text-cream">{usd(iv.inputs.fcfStart)}</span>, average of {iv.inputs.fcfYears.join(", ")} (operating cash flow − capex, 10-K).
+              </li>
+              <li>
+                Growth: <span className="num text-cream">{((iv.inputs.growth ?? 0) * 100).toFixed(1)}%</span>/yr for 5 years ({iv.inputs.growthSource}), fading to{" "}
+                {(iv.inputs.terminalGrowth * 100).toFixed(0)}% by year 10, then {(iv.inputs.terminalGrowth * 100).toFixed(0)}% forever.
+              </li>
+              <li>
+                Discounted at <span className="num text-cream">{(iv.inputs.discountRate * 100).toFixed(0)}%</span>/yr; divided by{" "}
+                <span className="num text-cream">{iv.inputs.shares ? (iv.inputs.shares / 1e6).toFixed(0) + "M" : "n/a"}</span> diluted shares.
+              </li>
+              <li>Ignores cash and debt on the balance sheet. Small changes to growth or discount rate move the result a lot, so treat it as a rough range.</li>
+              <li>Your own 2014–2026 backtest found DCF didn’t improve stock picks, so it’s shown for context and not scored. Settings live in <code className="num">src/lib/config.ts</code>.</li>
+            </ul>
+          </details>
+        </>
+      )}
     </div>
   );
 }

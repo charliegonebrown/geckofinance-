@@ -50,7 +50,7 @@ Environment variables (server-side only; nothing is exposed to the browser):
 Other commands:
 
 ```bash
-npm test             # 21 unit + integration tests, Pro and Demo plans (mocked APIs, no key needed)
+npm test             # 26 unit + integration tests, Pro and Demo plans (mocked APIs, no key needed)
 npm run rwa-index    # rebuilds data/rwa-index.json
 npm run backtest     # regenerates data/backtest.json (Demo key: ~10–15 min; Pro: ~2–3k calls, ~5–8 min)
 npm run build        # production build
@@ -120,6 +120,10 @@ Mint and freeze authority are shown as flags, not scored. Green ≥ 70, amber 40
 6. *Valuation (soft):* P/E below its own 5-year median P/E
 
 These rules came from the author’s own backtest of US stocks (2014–2026): profitability rules helped, while debt rules and DCF did not, so there is no DCF. Ticker → CIK via `https://www.sec.gov/files/company_tickers.json`. SEC requests are server-side, carry the required User-Agent, are spaced to < 10/second and cached for 24h.
+
+**Company overview:** sector (mapped from the SEC SIC industry code in `data.sec.gov/submissions`), SEC industry, exchange, and a two-sentence description from Wikipedia (labelled as such).
+
+**Intrinsic value & margin of safety (info only, not scored):** two-stage discounted free cash flow. Start from the average of the last 3 years' free cash flow (10-K), grow at the split-adjusted EPS growth rate (capped at 15%) for 5 years, fade to 3% by year 10, then 3% forever, discount at 10%, divide by diluted shares. "Buy below" = intrinsic value × (1 − 30% margin of safety). All settings are in `DCF` in `src/lib/config.ts`. It is kept out of the X/6 grade because the author's own backtest found DCF didn't improve picks.
 
 **Token health:** premium/discount of the token vs the underlying share; exit check for $1k and $10k (constant-product price-impact estimate from on-chain pool liquidity: good ≤ 1%, fair ≤ 3%, else poor); issuer and backing shown, not scored.
 

@@ -2,7 +2,7 @@
  * Pure functions that turn SEC EDGAR "companyfacts" JSON into full-year 10-K series
  * and evaluate the six company-quality rules. No network access here.
  */
-import { STOCK_RULES } from "./config";
+import { STOCK_RULES, DCF } from "./config";
 
 export type Fact = {
   start?: string;
@@ -136,6 +136,7 @@ export type StockFinancials = {
   ocf: Point[];
   capex: Point[];
   eps: Point[];
+  shares: Point[]; // weighted-average diluted (else basic) shares, full fiscal years
   splitsDetected: number[];
   tagsUsed: Record<string, string[]>;
 };
@@ -165,6 +166,7 @@ export function extractFinancials(cf: any): StockFinancials {
     epsTag = "EarningsPerShareBasic";
   }
   const eps = splitAdjustedEps(epsFacts);
+  const shares = mergedSeries(cf, ["WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic"], "shares", "duration");
   return {
     netIncome: ni.series,
     revenue: rev.series,
@@ -173,6 +175,7 @@ export function extractFinancials(cf: any): StockFinancials {
     ocf: ocf.series,
     capex: capex.series,
     eps: eps.series,
+    shares: shares.series,
     splitsDetected: eps.splitsDetected,
     tagsUsed: {
       netIncome: ni.tags,
@@ -182,6 +185,7 @@ export function extractFinancials(cf: any): StockFinancials {
       ocf: ocf.tags,
       capex: capex.tags,
       eps: epsFacts.length ? [epsTag] : [],
+      shares: shares.tags,
     },
   };
 }
@@ -351,4 +355,111 @@ export function evaluateRules(fin: StockFinancials, prices: PriceLookup | null):
   }
 
   return rules;
+}
+
+// ---------------- Intrinsic value (informational, not scored) ----------------
+
+export type IntrinsicValue = {
+  available: boolean;
+  reason?: string; // why it isn't available
+  perShare: number | null;
+  buyBelow: number | null; // intrinsic value x (1 - margin of safety)
+  price: number | null;
+  upsidePct: number | null; // (intrinsic / price - 1) * 100
+  verdict: "below-buy" | "below-value" | "above-value" | null;
+  inputs: {
+    fcfStart: number | null; // starting free cash flow (USD, average of last N years)
+    fcfYears: string[];
+    growth: number | null; // stage-1 growth used
+    growthSource: string;
+    shares: number | null;
+    discountRate: number;
+    terminalGrowth: number;
+    marginOfSafety: number;
+  };
+  projection: { year: number; fcf: number; pv: number }[];
+  terminalPv: number | null;
+};
+
+function cagr(first: Point, last: Point): number | null {
+  const n = days(first.end, last.end) / 365.25;
+  if (n < 3 || first.val <= 0 || last.val <= 0) return null;
+  return Math.pow(last.val / first.val, 1 / n) - 1;
+}
+
+export function intrinsicValue(fin: StockFinancials, price: number | null): IntrinsicValue {
+  const D = DCF;
+  const base: IntrinsicValue = {
+    available: false,
+    perShare: null,
+    buyBelow: null,
+    price,
+    upsidePct: null,
+    verdict: null,
+    inputs: { fcfStart: null, fcfYears: [], growth: null, growthSource: "", shares: null, discountRate: D.discountRate, terminalGrowth: D.terminalGrowth, marginOfSafety: D.marginOfSafety },
+    projection: [],
+    terminalPv: null,
+  };
+  const fcf = fin.ocf.map((p) => ({ end: p.end, val: p.val - (at(fin.capex, p.end) ?? 0), filed: p.filed }));
+  if (fcf.length < 2) return { ...base, reason: "Needs at least 2 years of 10-K cash-flow data." };
+  const recent = fcf.slice(-D.fcfAvgYears);
+  const fcfStart = recent.reduce((s, p) => s + p.val, 0) / recent.length;
+  base.inputs.fcfStart = fcfStart;
+  base.inputs.fcfYears = recent.map((p) => yr(p.end));
+  if (fcfStart <= 0) return { ...base, reason: "Free cash flow has averaged below zero recently, so a cash-flow valuation isn't meaningful." };
+  const shares = fin.shares.length ? fin.shares[fin.shares.length - 1].val : null;
+  base.inputs.shares = shares;
+  if (!shares || shares <= 0) return { ...base, reason: "Diluted share count not found in 10-K data." };
+
+  // stage-1 growth: EPS growth (split-adjusted) if available, else FCF growth, capped
+  let g: number | null = null;
+  let src = "";
+  const eps = fin.eps;
+  if (eps.length >= 4) {
+    const last = eps[eps.length - 1];
+    const cutoff = Date.parse(last.end) - STOCK_RULES.epsMaxYears * 365.25 * DAY - 30 * DAY;
+    const first = eps.find((p) => Date.parse(p.end) >= cutoff)!;
+    g = cagr(first, last);
+    if (g != null) src = `EPS growth ${yr(first.end)}–${yr(last.end)}`;
+  }
+  if (g == null && fcf.length >= 4) {
+    const lastN = fcf.slice(-10);
+    g = cagr(lastN[0], lastN[lastN.length - 1]);
+    if (g != null) src = `free-cash-flow growth ${yr(lastN[0].end)}–${yr(lastN[lastN.length - 1].end)}`;
+  }
+  if (g == null) {
+    g = D.fallbackGrowth;
+    src = "no reliable growth history, default rate";
+  }
+  const raw = g;
+  g = Math.min(D.maxGrowth, Math.max(D.minGrowth, g));
+  if (g !== raw) src += ` (${(raw * 100).toFixed(1)}%, capped)`;
+  base.inputs.growth = g;
+  base.inputs.growthSource = src;
+
+  let cf = fcfStart;
+  let pvSum = 0;
+  const projection: IntrinsicValue["projection"] = [];
+  for (let y = 1; y <= D.years; y++) {
+    const rate = y <= D.highGrowthYears ? g : g + ((D.terminalGrowth - g) * (y - D.highGrowthYears)) / (D.years - D.highGrowthYears);
+    cf *= 1 + rate;
+    const pv = cf / Math.pow(1 + D.discountRate, y);
+    pvSum += pv;
+    projection.push({ year: y, fcf: cf, pv });
+  }
+  const tv = (cf * (1 + D.terminalGrowth)) / (D.discountRate - D.terminalGrowth);
+  const tvPv = tv / Math.pow(1 + D.discountRate, D.years);
+  const perShare = (pvSum + tvPv) / shares;
+  const buyBelow = perShare * (1 - D.marginOfSafety);
+  const verdict = price == null ? null : price <= buyBelow ? "below-buy" : price <= perShare ? "below-value" : "above-value";
+  return {
+    ...base,
+    available: true,
+    perShare,
+    buyBelow,
+    upsidePct: price ? (perShare / price - 1) * 100 : null,
+    verdict,
+    projection,
+    terminalPv: tvPv,
+  };
 }

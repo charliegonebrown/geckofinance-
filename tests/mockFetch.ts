@@ -94,6 +94,13 @@ export function installMock(plan: "pro" | "demo" = "pro") {
       assert.match(headers["User-Agent"], /^TokenGrade .+@/, "SEC requests need a descriptive User-Agent");
       return respond({ "0": { cik_str: 320193, ticker: "AAPL", title: "Apple Inc." }, "1": { cik_str: 1181412, ticker: "SPCX", title: "Space Exploration Technologies Corp" } });
     }
+    if (u.host === "data.sec.gov" && p.startsWith("/submissions/")) {
+      return respond(p.includes("320193") ? { name: "Apple Inc.", sic: "3571", sicDescription: "ELECTRONIC COMPUTERS", exchanges: ["Nasdaq"], website: "" } : { name: "Space Exploration Technologies Corp", sic: "3760", sicDescription: "GUIDED MISSILES & SPACE VEHICLES & PARTS", exchanges: ["Nasdaq"] });
+    }
+    if (u.host === "en.wikipedia.org" && p === "/w/api.php") return respond({ query: { search: [{ title: "Apple Inc." }] } });
+    if (u.host === "en.wikipedia.org" && p.startsWith("/api/rest_v1/page/summary/")) {
+      return respond({ type: "standard", extract: "Apple Inc. is an American multinational technology company headquartered in Cupertino, California. It designs consumer electronics. Third sentence.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Apple_Inc." } } });
+    }
     if (u.host === "data.sec.gov" && p === "/api/xbrl/companyfacts/CIK0001181412.json") {
       return respond({ cik: 1181412, entityName: "Space Exploration Technologies Corp", facts: { dei: { EntityCommonStockSharesOutstanding: { units: { shares: [] } } } } });
     }

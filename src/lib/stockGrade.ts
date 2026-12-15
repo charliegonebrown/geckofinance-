@@ -1,7 +1,8 @@
 /** Tokenized-stock grade: company quality from SEC EDGAR + token health from CoinGecko. */
 import { cached } from "./cache";
 import { companyFacts, companyFactsUrl, lookupCik } from "./sec";
-import { extractFinancials, evaluateRules, type Rule, type StockFinancials } from "./secRules";
+import { extractFinancials, evaluateRules, intrinsicValue, type IntrinsicValue, type Rule, type StockFinancials } from "./secRules";
+import { companyProfile, shortIssuer, type CompanyProfile } from "./companyProfile";
 import { sharePrices, toPriceLookup } from "./prices";
 import { tokenMarkets, rwaByMint, type RwaToken } from "./rwa";
 import { exitChecks, premiumPct, type ExitCheck } from "./slippage";
@@ -13,6 +14,12 @@ export type StockGrade = {
   mint: string;
   rwa: RwaToken;
   company: { name: string | null; cik: number | null; secUrl: string | null };
+  /** Clean display name (CoinGecko's name for the underlying stock, e.g. "Micron Technology"). */
+  displayName: string;
+  issuerShort: string | null;
+  profile: CompanyProfile | null;
+  /** Discounted-cash-flow intrinsic value with margin of safety. Informational, not scored. */
+  intrinsic: IntrinsicValue | null;
   rules: Rule[];
   /** ok = rules scored; no10k = SEC-registered but no full-year 10-K yet (e.g. recent IPO); ifrs = files 20-F/IFRS; noCik = not in SEC list */
   qualityStatus: "ok" | "no10k" | "ifrs" | "noCik";
@@ -66,12 +73,15 @@ export async function gradeStockToken(mint: string, rwaHint?: RwaToken): Promise
   ]);
   const m = markets.get(mint) ?? { priceUsd: null, liquidityUsd: null, volume24hUsd: null, holders: null, priceSource: "" };
 
+  const profileP = companyProfile(entry?.cik ?? null, rwa.rwaName, rwa.ticker).catch(() => null);
   let rules: Rule[] = [];
+  let intrinsic: IntrinsicValue | null = null;
   let qualityStatus: StockGrade["qualityStatus"] = "noCik";
   if (entry) {
     const r = await financialsForCik(entry.cik).catch(() => ({ fin: null, ifrs: false }) as FinResult);
     if (r.fin && r.fin.netIncome.length) {
       rules = evaluateRules(r.fin, toPriceLookup(prices));
+      intrinsic = intrinsicValue(r.fin, prices?.current ?? null);
       qualityStatus = "ok";
     } else if (r.ifrs) {
       qualityStatus = "ifrs";
@@ -85,6 +95,7 @@ export async function gradeStockToken(mint: string, rwaHint?: RwaToken): Promise
   } else {
     notes.push(`Ticker ${rwa.ticker} was not found in SEC's company_tickers.json (it may be an ETF, a foreign listing, or a non-US company), so quality rules can't be scored.`);
   }
+  const profile = await profileP;
   const qualityPassed = rules.filter((r) => r.pass === true).length;
   const qualityAvailable = rules.filter((r) => r.pass !== null).length;
 
@@ -106,6 +117,9 @@ export async function gradeStockToken(mint: string, rwaHint?: RwaToken): Promise
     { label: "Holders", endpoint: `GET /onchain/networks/solana/tokens/${mint}/info`, field: "data.attributes.holders.count", value: m.holders != null ? String(m.holders) : "n/a" },
   ];
   if (entry) sources.push({ label: "Company financials (SEC EDGAR)", endpoint: companyFactsUrl(entry.cik), field: "facts.us-gaap.* (10-K, FY)", value: `CIK ${entry.cik}` });
+  if (entry && profile?.industry)
+    sources.push({ label: "Industry / sector (SEC EDGAR)", endpoint: `https://data.sec.gov/submissions/CIK${String(entry.cik).padStart(10, "0")}.json`, field: "sic, sicDescription", value: `${profile.sic} · ${profile.industry}` });
+  if (profile?.summarySource) sources.push({ label: "Company description (NOT CoinGecko)", endpoint: profile.summarySource.url, field: "Wikipedia page summary", value: "first 2 sentences" });
   if (prices) sources.push({ label: "Underlying share price (NOT CoinGecko)", endpoint: prices.sourceUrl, field: "close", value: usd(prices.current) });
   else notes.push("Underlying share price was unavailable, so premium/discount and the P/E rule can't be computed.");
   notes.push("CoinGecko's RWA endpoints give the tokenized price but no reference price for the underlying share, so the share price comes from a public quote source (labelled). Outside US market hours the comparison uses the last close.");
@@ -114,6 +128,10 @@ export async function gradeStockToken(mint: string, rwaHint?: RwaToken): Promise
     kind: "stock",
     mint,
     rwa,
+    displayName: rwa.rwaName,
+    issuerShort: shortIssuer(rwa.issuerName),
+    profile,
+    intrinsic,
     company: { name: entry?.title ?? null, cik: entry?.cik ?? null, secUrl: entry ? `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${entry.cik}` : null },
     rules,
     qualityStatus,

@@ -25,6 +25,7 @@ export function makeCompanyFacts({ strong }: { strong: boolean }) {
         NetCashProvidedByUsedInOperatingActivities: { units: { USD: dur((y, i) => (strong ? 1.2 : 0.5) * ni(y, i) + (strong ? 0 : -60e6)) } },
         PaymentsToAcquirePropertyPlantAndEquipment: { units: { USD: dur((y, i) => 0.05 * revenue(y, i)) } },
         EarningsPerShareDiluted: { units: { "USD/shares": dur(eps) } },
+        WeightedAverageNumberOfDilutedSharesOutstanding: { units: { shares: dur(() => 15e9) } },
       },
     },
   };

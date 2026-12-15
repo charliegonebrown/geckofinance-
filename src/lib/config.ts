@@ -100,3 +100,20 @@ export const STOCK_RULES = {
 /** A token counts as "dead" in the backtest if it stopped trading or lost at least this much. */
 export const DEAD_DRAWDOWN_PCT = 95;
 export const DEAD_NO_TRADE_DAYS = 14;
+
+/**
+ * Intrinsic value (two-stage discounted free cash flow) with a margin of safety.
+ * Shown for information only; NOT part of the 6 quality rules, because the author's own
+ * 2014-2026 backtest found DCF did not improve stock selection.
+ */
+export const DCF = {
+  discountRate: 0.1, // required annual return
+  terminalGrowth: 0.03, // growth after year 10
+  maxGrowth: 0.15, // cap on the stage-1 growth rate
+  minGrowth: 0, // floor on the stage-1 growth rate
+  fallbackGrowth: 0.03, // used when no EPS/FCF growth history is available
+  highGrowthYears: 5, // years 1-5 at the stage-1 rate, years 6-10 fade to terminal growth
+  years: 10,
+  fcfAvgYears: 3, // starting free cash flow = average of the last N fiscal years
+  marginOfSafety: 0.3, // "buy below" = intrinsic value x (1 - 30%)
+} as const;

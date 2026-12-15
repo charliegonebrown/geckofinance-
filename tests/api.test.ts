@@ -57,6 +57,13 @@ test("tokenized stock grade: SEC quality + premium/discount + exit liquidity", a
   assert.equal(g.exit.rating, "poor"); // $10k into $400k of pools
   assert.ok(g.sources.some((s) => s.label.includes("NOT CoinGecko")), "external price source is labelled");
   assert.ok(g.token.backing.includes("Not provided"));
+  assert.equal(g.displayName, "Apple");
+  assert.equal(g.issuerShort, "Backed");
+  assert.equal(g.profile?.sector, "Technology");
+  assert.equal(g.profile?.industry, "Electronic Computers");
+  assert.match(g.profile!.summary!, /^Apple Inc\. is an American multinational technology company[^]*electronics\.$/);
+  assert.ok(g.intrinsic?.available, g.intrinsic?.reason);
+  assert.ok(g.intrinsic!.buyBelow! < g.intrinsic!.perShare!);
 });
 
 test("wallet: reads SPL + Token-2022 + SOL, classifies, grades and summarises", async () => {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorBox, Pill, Skeleton, NotAdvice } from "@/components/ui";
 import { usd } from "@/lib/tokenScore";
+import { shortIssuer } from "@/lib/format";
 import type { RwaToken } from "@/lib/rwa";
 
 type Row = RwaToken & {
@@ -91,11 +92,9 @@ export function StocksView() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2">
                       <span className="font-semibold">{r.ticker}</span>
-                      <span className="num text-xs text-muted truncate">{r.tokenSymbol}</span>
                     </div>
-                    <div className="text-xs text-muted truncate">
-                      {r.rwaName} · {r.issuerName ?? "n/a"}
-                    </div>
+                    <div className="text-xs text-muted truncate">{r.rwaName}</div>
+                    {r.issuerName && <div className="mt-0.5 text-[10px] uppercase tracking-wide text-muted/80">via {shortIssuer(r.issuerName)}</div>}
                   </div>
                   <div className="num text-right font-semibold">{usd(r.priceUsd)}</div>
                 </div>
@@ -150,7 +149,7 @@ export function StocksView() {
                     </Link>
                   </td>
                   <td className="p-3 num text-xs">{r.tokenSymbol}</td>
-                  <td className="p-3 text-xs">{r.issuerName ?? "n/a"}</td>
+                  <td className="p-3 text-xs">{shortIssuer(r.issuerName) ?? "n/a"}</td>
                   <td className="p-3 num text-right">{usd(r.priceUsd)}</td>
                   <td className="p-3 num text-right">{usd(r.liquidityUsd)}</td>
                   <td className="p-3 num text-right">{usd(r.volume24hUsd)}</td>

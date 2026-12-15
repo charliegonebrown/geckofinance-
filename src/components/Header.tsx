@@ -12,9 +12,9 @@ const NAV = [
 export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-line/70 bg-moss-950/85 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
+      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 md:py-3">
         <Link href="/" className="logo-gecko flex items-center gap-2 shrink-0">
-          <GeckoSvg className="h-9 w-16 -ml-2" title="GeckoFinance logo" />
+          <GeckoSvg className="h-8 w-12 md:h-9 md:w-16 -ml-2" title="GeckoFinance logo" />
           <span className="font-display text-lg sm:text-xl font-bold tracking-tight">
             <span className="text-lime-300">Gecko</span>Finance
           </span>
@@ -30,7 +30,7 @@ export function Header() {
           <WalletButton />
         </div>
       </div>
-      <nav className="md:hidden flex gap-1 overflow-x-auto px-3 pb-2 text-xs">
+      <nav className="md:hidden flex gap-1.5 overflow-x-auto px-4 pb-2.5 text-xs [scrollbar-width:none]">
         {NAV.map((n) => (
           <Link key={n.href} href={n.href} className="shrink-0 rounded-full border border-line px-3 py-1 text-muted">
             {n.label}

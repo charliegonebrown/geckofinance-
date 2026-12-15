@@ -35,7 +35,7 @@ export default function BacktestPage() {
         <p>{b.verdict}</p>
       </div>
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs md:text-sm whitespace-nowrap">
           <thead className="text-left text-xs text-muted">
             <tr className="border-b border-line">
               <th className="p-3 font-medium">Score bucket</th>
@@ -55,7 +55,7 @@ export default function BacktestPage() {
                 <td className="p-3 num text-right">{x.lostOver50Pct90 == null ? "n/a" : `${x.lostOver50Pct90.toFixed(0)}%`}</td>
                 <td className="p-3">
                   <div className="flex items-center gap-2">
-                    <div className="h-2 w-32 rounded-full bg-moss-800 overflow-hidden">
+                    <div className="h-2 w-16 md:w-32 rounded-full bg-moss-800 overflow-hidden">
                       <div className="h-full bg-grade-red" style={{ width: `${((x.diedPct90 ?? 0) / maxDied) * 100}%` }} />
                     </div>
                     <span className="num">{x.diedPct90 == null ? "n/a" : `${x.diedPct90.toFixed(0)}%`}</span>

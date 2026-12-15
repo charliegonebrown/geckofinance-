@@ -47,19 +47,19 @@ export function StocksView() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-bold">Tokenized stocks on Solana</h1>
+        <h1 className="font-display text-2xl md:text-3xl font-bold">Tokenized stocks on Solana</h1>
         <p className="text-sm text-muted mt-1">
-          From CoinGecko’s RWA endpoints. Click a row for the company-quality grade (SEC EDGAR) and the token’s premium/discount and exit liquidity.
+          From CoinGecko’s RWA endpoints. Tap a stock for the company-quality grade (SEC EDGAR) and the token’s premium/discount and exit liquidity.
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col sm:flex-row gap-2">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search ticker or company…"
-          className="rounded-full border border-line bg-ink/60 px-4 py-2 text-sm outline-none focus:border-lime-300 w-64"
+          className="rounded-full border border-line bg-ink/60 px-4 py-2.5 text-sm outline-none focus:border-lime-300 w-full sm:w-64"
         />
-        <select value={issuer} onChange={(e) => setIssuer(e.target.value)} className="rounded-full border border-line bg-ink/60 px-4 py-2 text-sm outline-none">
+        <select value={issuer} onChange={(e) => setIssuer(e.target.value)} className="rounded-full border border-line bg-ink/60 px-4 py-2.5 text-sm outline-none w-full sm:w-auto">
           <option value="all">All issuers</option>
           {issuers.map((i) => (
             <option key={i}>{i}</option>
@@ -75,7 +75,50 @@ export function StocksView() {
         </div>
       )}
       {rows && (
-        <div className="card overflow-x-auto fade-in">
+        <>
+        {/* Phone: one card per stock */}
+        <ul className="md:hidden space-y-2.5 fade-in">
+          {shown.map((r) => (
+            <li key={r.mint}>
+              <Link href={`/token/${r.mint}`} className="card block p-4 active:border-lime-300">
+                <div className="flex items-center gap-3">
+                  {r.rwaImage ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={r.rwaImage} alt="" className="h-10 w-10 shrink-0 rounded-full bg-ink" />
+                  ) : (
+                    <div className="h-10 w-10 shrink-0 rounded-full bg-moss-800" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-semibold">{r.ticker}</span>
+                      <span className="num text-xs text-muted truncate">{r.tokenSymbol}</span>
+                    </div>
+                    <div className="text-xs text-muted truncate">
+                      {r.rwaName} · {r.issuerName ?? "n/a"}
+                    </div>
+                  </div>
+                  <div className="num text-right font-semibold">{usd(r.priceUsd)}</div>
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                  <div>
+                    <div className="text-muted">Liquidity</div>
+                    <div className="num">{usd(r.liquidityUsd)}</div>
+                  </div>
+                  <div>
+                    <div className="text-muted">24h vol</div>
+                    <div className="num">{usd(r.volume24hUsd)}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-muted mb-0.5">Exit $10k</div>
+                    <Pill color={ratingColor[r.liquidityRating]}>{ratingWord[r.liquidityRating]}</Pill>
+                  </div>
+                </div>
+              </Link>
+            </li>
+          ))}
+          {shown.length === 0 && <li className="p-6 text-sm text-muted">No matches.</li>}
+        </ul>
+        <div className="card overflow-x-auto fade-in hidden md:block">
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted">
               <tr className="border-b border-line">
@@ -121,6 +164,7 @@ export function StocksView() {
           </table>
           {shown.length === 0 && <p className="p-6 text-sm text-muted">No matches.</p>}
         </div>
+        </>
       )}
       <NotAdvice />
     </div>

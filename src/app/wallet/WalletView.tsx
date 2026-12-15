@@ -44,15 +44,15 @@ export function WalletView() {
 
   return (
     <div className="space-y-6">
-      <div className="card p-6 flex flex-col md:flex-row md:items-center gap-4 justify-between">
+      <div className="card p-5 md:p-6 flex flex-col md:flex-row md:items-center gap-4 justify-between">
         <div>
-          <h1 className="font-display text-3xl font-bold">Your wallet, graded</h1>
+          <h1 className="font-display text-2xl md:text-3xl font-bold">Your wallet, graded</h1>
           <p className="text-sm text-muted mt-1">Connect Phantom or Solflare (read-only: we only read your public address), or paste any wallet address.</p>
         </div>
         <div className="flex flex-col gap-2 md:items-end">
           <WalletButton />
           <form
-            className="flex gap-2"
+            className="flex gap-2 w-full md:w-auto"
             onSubmit={(e) => {
               e.preventDefault();
               if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(manual.trim())) setOwner(manual.trim());
@@ -63,7 +63,7 @@ export function WalletView() {
               value={manual}
               onChange={(e) => setManual(e.target.value)}
               placeholder="…or paste a wallet address"
-              className="num w-64 rounded-full border border-line bg-ink/60 px-4 py-2 text-xs outline-none focus:border-lime-300"
+              className="num min-w-0 flex-1 sm:w-64 sm:flex-none rounded-full border border-line bg-ink/60 px-4 py-2.5 text-xs outline-none focus:border-lime-300"
             />
             <button className="rounded-full border border-lime-300 px-4 text-xs font-semibold text-lime-300 hover:bg-lime-300 hover:text-moss-950 transition">View</button>
           </form>
@@ -110,7 +110,46 @@ export function WalletView() {
             </div>
           </div>
 
-          <div className="card overflow-x-auto">
+          {/* Phone: one card per holding */}
+          <ul className="md:hidden space-y-2.5">
+            {data.rows.map((r) => (
+              <li key={r.mint}>
+                <Link href={`/token/${r.mint}`} className="card block p-4 active:border-lime-300">
+                  <div className="flex items-center gap-3">
+                    {r.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={r.image} alt="" className="h-10 w-10 shrink-0 rounded-full bg-ink" />
+                    ) : (
+                      <div className="h-10 w-10 shrink-0 rounded-full bg-moss-800" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold truncate">{r.symbol}</div>
+                      <div className="text-xs text-muted truncate">
+                        {r.type === "stock" ? "Tokenized stock" : r.type === "crypto" ? "Crypto" : "Unknown"}
+                        {r.name ? ` · ${r.name}` : ""}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="num font-semibold">{usd(r.valueUsd)}</div>
+                      <div className="mt-1">
+                        <Pill color={r.color}>{r.gradeLabel}</Pill>
+                      </div>
+                    </div>
+                  </div>
+                  {r.history && (
+                    <div className="mt-2 text-[11px] text-muted">
+                      Historically, tokens with this score: <span className={`num ${colorText[(r.history.median90 ?? 0) < 0 ? "red" : "green"]}`}>{pct(r.history.median90, 0)}</span> median 90-day
+                      return, <span className="num text-grade-red">{pct(r.history.diedPct90, 0)}</span> died.
+                    </div>
+                  )}
+                  {(r.error || r.flags.length > 0) && (
+                    <div className={`mt-2 text-xs ${r.error ? "text-grade-red" : "text-muted"}`}>{r.error ?? r.flags.join(" · ")}</div>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="card overflow-x-auto hidden md:block">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted">
                 <tr className="border-b border-line">

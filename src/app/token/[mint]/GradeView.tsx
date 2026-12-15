@@ -31,7 +31,8 @@ export function GradeView({ mint }: { mint: string }) {
 
   return (
     <div className="space-y-6">
-      <MintSearch />
+      {/* the paste-a-mint box is only useful on crypto token pages, not on tokenized stocks */}
+      {(data?.kind === "crypto" || error) && <MintSearch />}
       {error && <ErrorBox message={error} />}
       {!data && !error && (
         <div className="space-y-4" aria-busy="true">

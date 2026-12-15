@@ -28,8 +28,8 @@ Grades are colour-coded green / amber / red.
 ## Setup (judges: this is all you need)
 
 ```bash
-git clone https://github.com/charliegonebrown/geckofinance.git
-cd geckofinance
+git clone https://github.com/charliegonebrown/geckofinance-.git
+cd geckofinance-
 npm install
 cp .env.example .env.local     # then put your CoinGecko Pro key in it
 npm run dev                    # http://localhost:3000
